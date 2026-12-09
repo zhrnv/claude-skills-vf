@@ -21,16 +21,11 @@ Paragem 0 · <AAAA-MM-DD>
 - **Por defeito:** <pt>
 - **Lista:** <pt, en>
 
-## Secções
-
-<agenda, noticias, … | nenhuma>
-
 ## API
 
 - **URL:** <https://…>
 - **websiteId:** <valor | vazio, não é multi-site>
 - **Temporária:** <sim, de: site | não>
-- **Module codes:** <lista>
 
 ## Links
 
@@ -39,23 +34,6 @@ Paragem 0 · <AAAA-MM-DD>
 - **Repositório frontend:** <url>
 - **Figma:** <url>
 - **Backoffice:** <url>
-
-## Identidade
-
-- **Fonte:** <Montserrat | Google Font: nome | Adobe Fonts: link do kit, font-family>
-
-### Cores
-
-| Tom | primary | secondary | tertiary | accent |
-| --- | --- | --- | --- | --- |
-| 100 | #… | #… | #… | #… |
-| 200 | #… | #… | #… | #… |
-| 300 | #… | #… | #… | #… |
-| 400 | #… | #… | #… | #… |
-| 500 | #… | #… | #… | #… |
-| 600 | #… | #… | #… | #… |
-| 700 | #… | #… | #… | #… |
-| 800 | #… | #… | #… | #… |
 
 ## Por definir
 
