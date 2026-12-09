@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "claude-skills-front",
+  "description": "Skills partilhadas da equipa frontend.",
+  "owner": {
+    "name": "Equipa Frontend"
+  },
+  "plugins": [
+    {
+      "name": "base-next",
+      "description": "Skills para projetos de cliente criados a partir da base-next.",
+      "source": "./plugins/base-next",
+      "category": "productivity"
+    }
+  ]
+}
