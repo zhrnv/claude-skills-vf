@@ -1,47 +1,32 @@
 # Formato do `<slug>.info.md`
 
-O resumo tem estas secções, por esta ordem, com estes rótulos. Um campo sem resposta escreve-se `_por definir_`. `<slug>` é o nome curto em minúsculas, com hífens no lugar dos espaços.
+O ficheiro tem estas secções, por esta ordem, com estes rótulos. Um campo sem resposta escreve-se `_por definir_`.
 
 ```markdown
-# <Nome oficial>
+# <slug>
 
-Paragem 0 · <AAAA-MM-DD>
+Informação do projeto que não está em mais nenhum ficheiro. Atualizado: <AAAA-MM-DD>
 
 ## Projeto
 
-- **Nome oficial:** <texto>
-- **Nome curto:** <até 12 caracteres>
 - **Tipo:** <site-completo | mini-site | microsite>
-- **Origem:** <base-next | cliente irmão: nome>
-- **User-Agent:** <SIGLA - FRONT>
+- **API temporária:** <não | sim, de: site. Trocar pela API do cliente antes da produção.>
 
-## Línguas
+## Âmbito
 
-- **Modo:** <Google Translate | Traduções do BO>
-- **Por defeito:** <pt>
-- **Lista:** <pt, en>
+- **Secções:** <agenda, noticias, … | nenhuma>
+- **Module codes:** <lista>
 
-## API
+## Contactos
 
-- **URL:** <https://…>
-- **websiteId:** <valor | vazio, não é multi-site>
-- **Temporária:** <sim, de: site | não>
+- **Gestor de projeto:** <nome>
+- **Designer:** <nome>
+- **Backend:** <nome>
+- **Cliente:** <nome e função>
 
-## Links
+## Notas
 
-- **Pré-produção:** <https://…>
-- **Repositório backend:** <url>
-- **Repositório frontend:** <url>
-- **Figma:** <url>
-- **Backoffice:** <url>
-
-## Por definir
-
-- <cada campo que ficou `_por definir_`, com a secção: "API → URL">
-
-## Avisos
-
-- <cada aviso da checklist de `references/valores.md`>
+- <uma informação por linha>
 ```
 
-Sem campos por definir, a secção "Por definir" diz `Nada.`. O mesmo vale para "Avisos".
+Sem notas, a secção "Notas" diz `Nada.`.

@@ -1,34 +1,36 @@
-# Regras dos valores
+# O que entra no info.md
 
-Como passar as respostas das rondas para o resumo, e a checklist que o resumo tem de passar antes de ser gravado.
+O info.md guarda só a informação útil do projeto que não fica em mais nenhum sítio. Este ficheiro diz o que não entra, como escrever o que entra e a checklist antes de gravar.
 
-## Geral
+## Não entra no info.md
 
-- **Nunca inventar.** Sem resposta, o campo fica `_por definir_` e entra na lista "Por definir".
-- **Fora da paragem 0:** as secções do site e os module codes ficam para o fim do setup. As cores, a fonte, os logótipos, o favicon, a imagem default e as metatags são da paragem 3. Os valores de produção (domínio final, API de produção, data de lançamento, Google Analytics) são da paragem 6. Se o utilizador der algum destes valores, não entra no resumo: diz-lhe em que paragem entra.
+Estes valores já têm sítio no projeto. Outra paragem pergunta-os e grava-os. Se o utilizador der algum, não o escrevas no info.md, nem nas notas: diz-lhe onde fica.
 
-## Línguas
+| Valor | Onde fica |
+| --- | --- |
+| Nome oficial | `.env.*` (`NEXT_PUBLIC_WEBSITE_NAME`) e título do README |
+| Nome curto | `public/assets/favicon/site.webmanifest` (`short_name`) |
+| User-Agent | `.env.*` (`NEXT_PUBLIC_USER_AGENT`) |
+| Línguas | `.env.*` e `src/data/navbarConfig.ts` (`googleTranslate`) |
+| Pré-produção, URL da API, websiteId | `.env.*` e README (Ambientes) |
+| Repositórios, Figma, backoffice | README |
+| Cores, fonte, logótipos, favicon, imagem default, metatags | paragem 3 |
+| Domínio final, API de produção, data de lançamento, Google Analytics | paragem 6 |
 
-- Com Google Translate: modo `Google Translate`, por defeito `pt`, lista `pt`. O Google Translate traduz no browser, por isso a lista tem só a língua por defeito.
-- Com traduções do BO: modo `Traduções do BO`, a lista escrita pelo utilizador e uma só língua por defeito, que tem de estar na lista.
+## Como escrever o que entra
 
-## API
-
-- API temporária: regista a URL e o `websiteId` dessa API e marca "Temporária: sim". Entra em "Avisos": tem de mudar antes da produção.
+- **Nunca inventar.** Sem resposta, o campo fica `_por definir_`.
+- **API temporária:** com "sim", escreve o site de onde vem e o aviso "trocar pela API do cliente antes da produção". A URL da API não entra: fica nos `.env`.
+- **Secções:** só as da lista de `references/rondas.md`, separadas por vírgulas, ou `nenhuma`.
+- **Module codes:** a lista tal como o utilizador a escreveu, separada por vírgulas.
+- **Contactos:** nome e função. Telefone ou email só se o utilizador os der: o ficheiro fica no repositório do projeto.
+- **Notas:** uma informação por linha.
 
 ## Checklist antes de gravar
 
-Confirma cada linha. Uma linha que falha é um **erro**: o campo volta a ser perguntado. Os **avisos** não bloqueiam e ficam na secção "Avisos" do resumo.
+Uma linha que falha é um erro: o campo volta a ser perguntado.
 
-Erros:
-
-- [ ] Nome oficial, nome curto, User-Agent, URL da API e pré-produção estão preenchidos.
-- [ ] Nome curto tem 12 caracteres ou menos (é o `short_name` do `site.webmanifest`: mais longo, fica cortado debaixo do ícone).
-- [ ] Tipo é `site-completo`, `mini-site` ou `microsite`.
-- [ ] Língua por defeito é uma só e está na lista. Com Google Translate, a lista tem só essa língua.
-- [ ] URL da API, pré-produção, Figma e backoffice, quando preenchidos, começam por `https://`.
-
-Avisos:
-
-- [ ] API temporária: trocar pela API do cliente antes da produção.
-- [ ] Origem num cliente irmão: ainda não está construído, o projeto começa da base.
+- [ ] Tipo é `site-completo`, `mini-site`, `microsite` ou `_por definir_`.
+- [ ] Secções: todas estão na lista de `references/rondas.md`, ou é `nenhuma`, ou `_por definir_`.
+- [ ] API temporária "sim" tem o site de onde vem.
+- [ ] Nenhum valor da tabela "Não entra" aparece no ficheiro, nem nas notas.

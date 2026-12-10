@@ -6,7 +6,7 @@ Marketplace de plugins do Claude Code com as skills partilhadas da equipa fronte
 
 | Plugin | Skills | Para quê |
 | --- | --- | --- |
-| `base-next` | `setup-info` | Paragem 0 do setup de um cliente novo: recolhe a informação do cliente e grava um resumo `<slug>.info.md`. |
+| `base-next` | `setup-info` | Paragem 0 do setup de um cliente novo: recolhe a informação útil do projeto que não fica noutro sítio e grava `src/clients/<slug>.info.md`. |
 
 ## Instalar
 

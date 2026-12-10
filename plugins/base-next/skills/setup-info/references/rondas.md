@@ -1,18 +1,28 @@
 # Rondas da paragem 0
 
-Cada ronda é uma única chamada a `AskUserQuestion`. Salta as perguntas que já têm resposta. A coluna "No resumo" diz onde a resposta entra no `.info.md`.
+Cada ronda é uma única chamada a `AskUserQuestion`. Salta as perguntas que já têm resposta. A coluna "No info.md" diz onde a resposta entra.
 
-| Ronda | Pergunta (`header`) | No resumo | Opções |
+| Ronda | Pergunta (`header`) | No info.md | Opções |
 | --- | --- | --- | --- |
-| 1 Projeto | Nome oficial (`Nome`) | Título e Projeto → Nome oficial | texto |
+| 1 Projeto | Nome do ficheiro (`Ficheiro`), só fora de um projeto | Nome do ficheiro e título | sugestões a partir do que o utilizador disse (ex.: `cm-mafra`) · "Nome provisório para testes" |
 | | Tipo do site (`Tipo`) | Projeto → Tipo | `site-completo`, `mini-site`, `microsite` |
-| | Origem (`Origem`) | Projeto → Origem | "Da base-next" (Recommended) · "De um cliente irmão (escreve qual em Other)". Avisa que derivar de um irmão ainda não está construído. |
-| | Línguas (`Línguas`) | Línguas | "Google Translate, só pt" (Recommended) · "Traduções do BO (escreve as línguas em Other, ex.: pt, en)" |
-| 2 Derivados do nome | Nome curto, até 12 caracteres (`Nome curto`) | Projeto → Nome curto | 2 ou 3 sugestões a partir do nome (ex.: "CM Mafra", "Mafra") |
-| | User-Agent (`User-Agent`) | Projeto → User-Agent | sugestões `<SIGLA> - FRONT` (ex.: `RTA - FRONT`, `MAFRA - SA - FRONT`) |
-| | Pré-produção (`Pré-prod`) | Links → Pré-produção | `https://<slug>.ppdocker.vf-portal.com` · "Ainda não sei" |
-| | Língua por defeito (`Defeito`), só com traduções do BO | Línguas → Por defeito | as línguas escolhidas, uma por opção |
-| 3 API | URL da API (`API`) | API → URL | "Ainda não sei" · "Temporária de outro site (escreve qual em Other)" |
-| | websiteId (`websiteId`) | API → websiteId | "Não é multi-site (fica vazio)" · "Ainda não sei" |
-| | É temporária? (`API temp`) | API → Temporária | "Não, é a do cliente" · "Sim, de um site antigo" |
-| 4 Links | Repositório backend, repositório frontend, Figma, backoffice | Links | "Ainda não tenho" + "Other" |
+| | API temporária (`API temp`) | Projeto → API temporária | "Não, é a do cliente" · "Sim, de outro site (escreve qual em Other)" · "Ainda não sei" |
+| | Module codes (`Modules`) | Âmbito → Module codes | "Ainda não sei" (Recommended) · "Escrever a lista em Other" |
+| 2 Secções | Uma pergunta `multiSelect` por grupo (tabela abaixo) | Âmbito → Secções | as secções do grupo. Para nenhuma, "Other" → "nenhuma" |
+| 3 Contactos | Gestor de projeto (`Gestor`) | Contactos → Gestor de projeto | "Ainda não sei (fica por definir)" · "Não há". O nome escreve-se em Other. |
+| | Designer (`Designer`) | Contactos → Designer | as mesmas |
+| | Backend (`Backend`) | Contactos → Backend | as mesmas |
+| | Contacto do cliente (`Cliente`) | Contactos → Cliente | as mesmas |
+
+**Notas:** não têm pergunta. Entram as informações úteis que o utilizador escrever durante as rondas (em Other ou nas notas das respostas) e que não cabem noutro campo nem noutro sítio do projeto.
+
+## Grupos de secções da ronda 2
+
+Estas são todas as secções que a base-next conhece. Uma secção fora desta lista não existe na base: avisa o utilizador e não a acrescentes.
+
+| Grupo | Secções |
+| --- | --- |
+| Comunicação | `agenda`, `noticias`, `avisos`, `subscricaonewsletter` |
+| Município | `servicos`, `reunioes`, `publicacoes`, `projetoscofinanciados` |
+| Território | `pois`, `mapa`, `percursos`, `turismo` |
+| Outros | `pesquisa`, `area-reservada`, `croa` |
