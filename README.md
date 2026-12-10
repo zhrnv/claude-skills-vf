@@ -8,7 +8,7 @@ Uma skill é um conjunto de instruções em markdown que o Claude segue numa tar
 
 | Plugin | Skill | O que faz | Como chamar |
 | --- | --- | --- | --- |
-| `base-next` | `setup-info` | Paragem 0 do setup de um cliente novo: pergunta a informação do cliente e grava-a num ficheiro `.info.md`. | "paragem 0", "informação do cliente" ou `/base-next:setup-info` |
+| `base-next` | `setup-info` | Paragem 0 do setup de um cliente novo: pergunta a informação do cliente e grava-a num ficheiro `.info.md`. | `/base-next:setup-info` |
 
 ### `setup-info` em resumo
 
