@@ -1,6 +1,6 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "claude-skills-front",
+  "name": "claude-skills-vf",
   "description": "Skills partilhadas da equipa frontend.",
   "owner": {
     "name": "Equipa Frontend"

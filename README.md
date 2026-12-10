@@ -1,4 +1,4 @@
-# claude-skills-front
+# claude-skills-vf
 
 Marketplace de plugins do Claude Code com as skills partilhadas da equipa frontend.
 
@@ -13,8 +13,8 @@ Marketplace de plugins do Claude Code com as skills partilhadas da equipa fronte
 No Claude Code:
 
 ```
-/plugin marketplace add zhrnv/claude-skills-front
-/plugin install base-next@claude-skills-front
+/plugin marketplace add zhrnv/claude-skills-vf
+/plugin install base-next@claude-skills-vf
 ```
 
 Reinicia o Claude Code. A skill dispara sozinha ("paragem 0", "informação do cliente") ou chama-se com `/base-next:setup-info`.
@@ -24,7 +24,7 @@ Se o repositório for privado, precisas de acesso no GitHub e de credenciais git
 ## Atualizar
 
 ```
-/plugin marketplace update claude-skills-front
+/plugin marketplace update claude-skills-vf
 ```
 
 ## Contribuir
