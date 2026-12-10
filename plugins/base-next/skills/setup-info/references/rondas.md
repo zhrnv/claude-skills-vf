@@ -12,7 +12,7 @@ Cada ronda é uma única chamada a `AskUserQuestion`. Salta as perguntas que já
 | | User-Agent (`User-Agent`) | Para aplicar → User-Agent | sugestões `<SIGLA> - FRONT` (ex.: `RTA - FRONT`, `MAFRA - SA - FRONT`) |
 | | Pré-produção (`Pré-prod`) | Para aplicar → Pré-produção | `https://<nome>.ppdocker.vf-portal.com`, com `<nome>` uma forma curta do nome oficial da ronda 1, em minúsculas, sem acentos e com hífens (ex.: Câmara Municipal de Mafra → `https://cm-mafra.ppdocker.vf-portal.com`) · "Ainda não sei" |
 | | Língua por defeito (`Defeito`), só com traduções do BO e duas ou mais línguas | Para aplicar → Línguas | as línguas escolhidas, uma por opção. Com mais de 4, as 3 primeiras, e as outras escrevem-se em Other. Com uma só língua não se pergunta: é essa. |
-| 3 API | URL da API (`API`) | Para aplicar → URL da API | "Ainda não sei (fica por definir)" · "`http://<ip>:<porta>` (escreve o URL em Other)". Se a API é temporária decide-se só na pergunta seguinte. |
+| 3 API | URL da API (`API`) | Para aplicar → URL da API | "Ainda não sei (fica por definir)" · "`http://<ip>:<porta>` (escreve o URL em Other)". Se a API é temporária, decide-se só na pergunta `API temp`. |
 | | websiteId (`websiteId`) | Para aplicar → websiteId | "Não é multi-site (fica vazio)" · "Ainda não sei" |
 | | API temporária (`API temp`) | Projeto → API temporária | "Não, é a do cliente" · "Sim, de outro site (escreve qual em Other)" · "Ainda não sei" |
 | | Module codes (`Modules`) | Âmbito → Module codes | "Ainda não sei" (Recommended) · "Escrever a lista em Other" |

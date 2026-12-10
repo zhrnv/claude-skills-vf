@@ -24,9 +24,9 @@ Cada ficheiro lê-se só no passo que o pede. Os caminhos são relativos à past
 
 ## Onde gravar
 
-- Se a pasta atual se chama `base-next`, não gravas nada: é o template de todos os clientes, e o que lá ficar passa para todos os projetos novos. Para antes da primeira pergunta e diz para abrir o Claude Code na pasta do projeto do cliente ou numa pasta fora da base.
+- Se a pasta atual se chama `base-next`, ou está dentro de uma pasta com esse nome, não gravas nada: é o template de todos os clientes, e o que lá ficar passa para todos os projetos novos. Não faças nenhuma pergunta: diz para abrir o Claude Code na pasta do projeto do cliente (se o clone ainda se chama `base-next`, muda-lhe o nome) ou numa pasta fora da base.
 - A pasta atual é um projeto quando tem `src/clients/`.
-- Dentro de um projeto, se já existe um `src/clients/*.info.md`, atualiza esse ficheiro, com o nome que já tem. Se não existe nenhum, grava em `src/clients/<slug>.info.md`, com `<slug>` = nome da pasta do projeto.
+- Dentro de um projeto, se já existe um `src/clients/*.info.md`, atualiza esse ficheiro, com o nome que já tem. Se houver mais de um, pergunta qual é deste cliente com `AskUserQuestion`. Se não existe nenhum, grava em `src/clients/<slug>.info.md`, com `<slug>` = nome da pasta do projeto.
 - Fora de um projeto: `./<slug>.info.md`, com `<slug>` = nome curto em minúsculas, sem acentos e com hífens no lugar dos espaços.
 - Nunca dentro da pasta da skill: a pasta do plugin é substituída a cada atualização e o ficheiro perde-se.
 
@@ -37,7 +37,7 @@ Cada ficheiro lê-se só no passo que o pede. Os caminhos são relativos à past
    - Dentro de um projeto, lê `src/clients/*.info.md`, se existir. Se não existir, pergunta com `AskUserQuestion` se já há um `.info.md` gravado fora do projeto numa sessão anterior ("Não, começar do zero" · "Sim (escreve o caminho em Other)"). Se houver, lê-o.
    - Fora de um projeto, lê o `.info.md` que o utilizador indicar.
    - Nas rondas, pergunta só o que está `_por definir_` ou falha a checklist de `references/valores.md`.
-   - Valores já aplicados: a paragem seguinte apaga de "Para aplicar no projeto" cada valor que grava no projeto e, quando não sobra nenhum, deixa na secção só a linha `Aplicado no projeto: <AAAA-MM-DD>`. Um valor que já não está na secção foi aplicado: não o voltes a perguntar nem o ponhas outra vez no ficheiro.
+   - Valores já aplicados: a paragem seguinte apaga de "Para aplicar no projeto" cada valor que grava no projeto e, quando já não sobra nenhuma linha, nem `_por definir_`, deixa na secção só a linha `Aplicado no projeto: <AAAA-MM-DD>`. Um valor que já não está na secção foi aplicado: não o voltes a perguntar nem o ponhas outra vez no ficheiro, nem como `_por definir_`. A linha `Aplicado no projeto` fica como está.
    - Se o ficheiro não tem a secção "Para aplicar no projeto", é de uma versão antiga da skill: pergunta todos os valores dessa secção e acrescenta-a.
 3. **Lê `references/rondas.md`** e faz as rondas por ordem, cada uma numa única chamada a `AskUserQuestion`. Salta as perguntas que já têm resposta.
 4. **Lê `references/valores.md` e `references/resumo.md`.** Monta o ficheiro e passa a checklist. Se alguma linha falhar, pergunta só esses campos com `AskUserQuestion`, ainda em modo plano, e passa a checklist outra vez. Quando passar, apresenta o plano com `ExitPlanMode`, com o caminho do ficheiro e o conteúdo completo. Se o ficheiro veio de fora do projeto, o plano diz que passa para `src/clients/` e que o de fora é apagado.

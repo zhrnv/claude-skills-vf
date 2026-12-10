@@ -9,7 +9,7 @@ Atualizado: <AAAA-MM-DD>
 
 ## Para aplicar no projeto
 
-A paragem seguinte grava no projeto cada valor com resposta e apaga essa linha. Os `_por definir_` ficam aqui até terem resposta. Quando não sobrar nenhum valor, esta secção fica só com a linha `Aplicado no projeto: <AAAA-MM-DD>`.
+A paragem seguinte grava no projeto cada valor com resposta e apaga essa linha. Os `_por definir_` ficam aqui até terem resposta. Quando já não sobrar nenhuma linha, nem `_por definir_`, esta secção fica só com a linha `Aplicado no projeto: <AAAA-MM-DD>`.
 
 - **Nome oficial:** <texto>
 - **Nome curto:** <até 12 caracteres>
