@@ -18,9 +18,10 @@ Cada ronda é uma única chamada a `AskUserQuestion`. Salta as perguntas que já
 | | Module codes (`Modules`) | Âmbito → Module codes | "Ainda não sei" (Recommended) · "Escrever a lista em Other" |
 | 4 Links | Repositório backend, repositório frontend, Figma, backoffice | Para aplicar → Links | "Ainda não tenho (fica por definir)" · "Não há". O URL escreve-se em Other. |
 | 5 Secções | Uma pergunta `multiSelect` por grupo (tabela abaixo) | Âmbito → Secções | as secções do grupo. Para nenhuma, "Other" → "nenhuma" |
-| 6 Contactos | Gestor de projeto (`Gestor`) | Contactos → Gestor de projeto | "Ainda não sei (fica por definir)" · "Não há". O nome escreve-se em Other. |
+| 6 Contactos e selo | Gestor de projeto (`Gestor`) | Contactos → Gestor de projeto | "Ainda não sei (fica por definir)" · "Não há". O nome escreve-se em Other. |
 | | Designer (`Designer`) | Contactos → Designer | as mesmas |
 | | Backend (`Backend`) | Contactos → Backend | as mesmas |
+| | Selo de acessibilidade (`Selo`) | Para aplicar → Selo de acessibilidade | "Sim, prata" · "Sim, ouro" · "Não" · "Ainda não sei (fica por definir)". Sem "(Recommended)": decide o cliente. |
 
 **Notas:** não têm pergunta. Entram as informações úteis que o utilizador escrever durante as rondas (em Other ou nas notas das respostas) e que não cabem noutro campo.
 

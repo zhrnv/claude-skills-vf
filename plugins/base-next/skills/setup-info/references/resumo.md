@@ -25,6 +25,7 @@ A paragem seguinte grava no projeto cada valor com resposta e apaga essa linha. 
 - **Repositório frontend:** <url>
 - **Figma:** <url>
 - **Backoffice:** <url>
+- **Selo de acessibilidade:** <prata | ouro | não>
 
 ## Projeto
 

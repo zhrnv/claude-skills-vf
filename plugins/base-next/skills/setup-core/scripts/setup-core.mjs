@@ -100,12 +100,23 @@ try {
     fs.rmSync(listFile, { force: true });
   }
 
-  // The patch goes to the index first: it has the base's line endings, the working tree may have CRLF
-  git(["apply", "--cached", "--whitespace=nowarn", patchFile]);
-  const cutFiles = git(["apply", "--numstat", patchFile])
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => line.split("\t")[2]);
+  // Git on Windows (core.autocrlf) may turn the patch into CRLF when it downloads the plugin; git's own
+  // "diff --git" headers never hold a CR, so a CR there means the whole file was converted
+  const rawPatch = fs.readFileSync(patchFile, "utf8");
+  const patchText = /^diff --git .*\r$/m.test(rawPatch) ? rawPatch.replace(/\r\n/g, "\n") : rawPatch;
+  const lfPatchFile = path.join(os.tmpdir(), `setup-core-${process.pid}.patch`);
+  fs.writeFileSync(lfPatchFile, patchText);
+  let cutFiles;
+  try {
+    // The patch goes to the index first: it has the base's line endings, the working tree may have CRLF
+    git(["apply", "--cached", "--whitespace=nowarn", lfPatchFile]);
+    cutFiles = git(["apply", "--numstat", lfPatchFile])
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => line.split("\t")[2]);
+  } finally {
+    fs.rmSync(lfPatchFile, { force: true });
+  }
   git(["checkout-index", "-f", "--", ...cutFiles]);
 
   for (const name of core.env.files) {

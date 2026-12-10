@@ -20,6 +20,7 @@ A paragem seguinte só aplica: tudo o que ela precisa tem de estar nesta secçã
 | URL da API | `.env.development` e `.env.preproduction` (`NEXT_PUBLIC_API_URL`) e README (Ambientes → API (PP)) |
 | websiteId | `.env.development` e `.env.preproduction` (`NEXT_PUBLIC_WEBSITE_ID`) |
 | Repositórios, Figma, backoffice | README (Repositórios → Backend e Frontend; Design → Figma, com o nome que vem no URL do Figma como texto do link; Ambientes → Backoffice (PP)) |
+| Selo de acessibilidade | `src/data/footerConfig.ts` (`footerLogos`): `prata` → `showSeal: true`; `ouro` → `showSeal: true, gold: true`; `não` → `showSeal: false` |
 
 O `.env.development` mantém `NEXT_PUBLIC_WEBSITE_URL=http://localhost:3005`. No `.env.production`, a paragem seguinte grava só as linhas `.env.*` desta tabela (nome oficial, User-Agent e línguas); o URL, o hostname e a API de produção são da paragem 6.
 
@@ -48,4 +49,5 @@ Uma linha que falha é um erro: o campo volta a ser perguntado. Um campo `_por d
 - [ ] Pré-produção, URL da API, repositórios, Figma e backoffice são URLs completas (`http://` ou `https://`), sem espaços e sem `<…>` por preencher (`http://<ip>:<porta>` é um exemplo, não um URL). Exceções: `_por definir_` e, nos repositórios, Figma e backoffice, `não há`.
 - [ ] Secções: todas estão na lista de `references/rondas.md`, ou é `nenhuma`.
 - [ ] API temporária "sim" tem o site de onde vem.
+- [ ] Selo de acessibilidade é `prata`, `ouro` ou `não`.
 - [ ] Nenhum valor da paragem 3 ou da paragem 6 aparece no ficheiro.

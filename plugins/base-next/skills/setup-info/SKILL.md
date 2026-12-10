@@ -9,7 +9,7 @@ Resultado: um ficheiro `<slug>.info.md` com toda a informação do cliente recol
 
 Esta skill pergunta; a paragem seguinte só aplica no projeto, sem perguntar. Por isso o info.md tem duas partes:
 
-- **Para aplicar no projeto:** nome, nome curto, origem, User-Agent, línguas, pré-produção, API e links. A paragem seguinte grava-os nos `.env`, no README e no `site.webmanifest`, e apaga cada linha que gravou; os `_por definir_` ficam até terem resposta. A regra completa está no formato, em `references/resumo.md`.
+- **Para aplicar no projeto:** nome, nome curto, origem, User-Agent, línguas, pré-produção, API, links e selo de acessibilidade. A paragem seguinte grava-os nos `.env`, no README, no `site.webmanifest` e no `footerConfig.ts`, e apaga cada linha que gravou; os `_por definir_` ficam até terem resposta. A regra completa está no formato, em `references/resumo.md`.
 - **O resto:** tipo do site, API temporária, secções e module codes, contactos e notas. Não existe em mais nenhum sítio do projeto e fica no info.md.
 
 ## Contexto desta skill
@@ -39,6 +39,7 @@ Cada ficheiro lê-se só no passo que o pede. Os caminhos são relativos à past
    - Nas rondas, pergunta só o que está `_por definir_` ou falha a checklist de `references/valores.md`.
    - Valores já aplicados: a paragem seguinte apaga de "Para aplicar no projeto" cada valor que grava no projeto e, quando já não sobra nenhuma linha, nem `_por definir_`, deixa na secção só a linha `Aplicado no projeto: <AAAA-MM-DD>`. Um valor que já não está na secção foi aplicado: não o voltes a perguntar nem o ponhas outra vez no ficheiro, nem como `_por definir_`. A linha `Aplicado no projeto` fica como está.
    - Se o ficheiro não tem a secção "Para aplicar no projeto", é de uma versão antiga da skill: pergunta todos os valores dessa secção e acrescenta-a.
+   - Ficheiros de antes da pergunta do selo: se "Para aplicar no projeto" ainda tem todas as outras linhas e não tem a do selo, pergunta só o selo e acrescenta a linha.
 3. **Lê `references/rondas.md`** e faz as rondas por ordem, cada uma numa única chamada a `AskUserQuestion`. Salta as perguntas que já têm resposta.
 4. **Lê `references/valores.md` e `references/resumo.md`.** Monta o ficheiro e passa a checklist. Se alguma linha falhar, pergunta só esses campos com `AskUserQuestion`, ainda em modo plano, e passa a checklist outra vez. Quando passar, apresenta o plano com `ExitPlanMode`, com o caminho do ficheiro e o conteúdo completo. Se o ficheiro veio de fora do projeto, o plano diz que passa para `src/clients/` e que o de fora é apagado.
 5. **Depois de aprovado:**
@@ -49,7 +50,7 @@ Cada ficheiro lê-se só no passo que o pede. Os caminhos são relativos à past
 
 - `AskUserQuestion` aceita até 4 perguntas por chamada e 2 a 4 opções por pergunta. O utilizador tem sempre "Other" para escrever à mão.
 - **Campos de texto** (nomes, URLs, códigos, contactos): as opções são sugestões tiradas das respostas anteriores ou do contexto, mais "Ainda não sei (fica por definir)". O valor certo escreve-se em "Other". Sem nada para sugerir, usa "Ainda não sei (fica por definir)" e "Nome provisório para testes".
-- **Escolhas fechadas** (tipo, origem, línguas, API temporária): uma opção por valor, com a recomendada em primeiro lugar e "(Recommended)" no fim do rótulo.
+- **Escolhas fechadas** (tipo, origem, línguas, API temporária, selo): uma opção por valor, com a recomendada, se houver, em primeiro lugar e "(Recommended)" no fim do rótulo.
 - `header` curto (até 12 caracteres): "Nome", "Tipo", "Pré-prod"…
 
 ## Regras duras

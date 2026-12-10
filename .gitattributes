@@ -1,0 +1,2 @@
+# Data read by scripts: never convert line endings (core.patch must stay LF for git apply)
+*.patch -text
