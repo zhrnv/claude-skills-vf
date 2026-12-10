@@ -1,36 +1,46 @@
-# O que entra no info.md
+# Regras dos valores
 
-O info.md guarda só a informação útil do projeto que não fica em mais nenhum sítio. Este ficheiro diz o que não entra, como escrever o que entra e a checklist antes de gravar.
+O info.md tem duas partes:
 
-## Não entra no info.md
+- **Para aplicar no projeto:** os valores que a paragem seguinte grava no projeto, sem perguntar nada. Depois de os gravar, apaga esta secção.
+- **O resto** (Projeto, Âmbito, Contactos, Notas): informação que não existe em mais nenhum sítio do projeto. Fica no info.md.
 
-Estes valores já têm sítio no projeto. Outra paragem pergunta-os e grava-os. Se o utilizador der algum, não o escrevas no info.md, nem nas notas: diz-lhe onde fica.
+## Para onde vai cada valor de "Para aplicar"
 
-| Valor | Onde fica |
+A paragem seguinte só aplica: tudo o que ela precisa tem de estar nesta secção.
+
+| Valor | Onde a paragem seguinte o grava |
 | --- | --- |
 | Nome oficial | `.env.*` (`NEXT_PUBLIC_WEBSITE_NAME`) e título do README |
 | Nome curto | `public/assets/favicon/site.webmanifest` (`short_name`) |
+| Origem | README (Repositórios → Repo base) |
 | User-Agent | `.env.*` (`NEXT_PUBLIC_USER_AGENT`) |
 | Línguas | `.env.*` e `src/data/navbarConfig.ts` (`googleTranslate`) |
 | Pré-produção, URL da API, websiteId | `.env.*` e README (Ambientes) |
 | Repositórios, Figma, backoffice | README |
-| Cores, fonte, logótipos, favicon, imagem default, metatags | paragem 3 |
-| Domínio final, API de produção, data de lançamento, Google Analytics | paragem 6 |
 
-## Como escrever o que entra
+## Fora da paragem 0
+
+As cores, a fonte, os logótipos, o favicon, a imagem default e as metatags são da paragem 3. Os valores de produção (domínio final, API de produção, data de lançamento, Google Analytics) são da paragem 6. Se o utilizador der algum destes valores, não entra no info.md: diz-lhe em que paragem entra.
+
+## Como escrever
 
 - **Nunca inventar.** Sem resposta, o campo fica `_por definir_`.
-- **API temporária:** com "sim", escreve o site de onde vem e o aviso "trocar pela API do cliente antes da produção". A URL da API não entra: fica nos `.env`.
+- **Línguas:** com Google Translate, modo `Google Translate`, por defeito `pt`, lista `pt` (traduz no browser, por isso a lista tem só a língua por defeito). Com traduções do BO, modo `Traduções do BO`, a lista escrita pelo utilizador e uma só língua por defeito, que tem de estar na lista.
+- **API temporária:** com "sim", a URL e o `websiteId` dessa API vão para "Para aplicar", e a linha "API temporária" diz de que site vem e "trocar pela API do cliente antes da produção".
 - **Secções:** só as da lista de `references/rondas.md`, separadas por vírgulas, ou `nenhuma`.
 - **Module codes:** a lista tal como o utilizador a escreveu, separada por vírgulas.
 - **Contactos:** nome e função. Telefone ou email só se o utilizador os der: o ficheiro fica no repositório do projeto.
-- **Notas:** uma informação por linha.
+- **Notas:** uma informação por linha, só o que não cabe noutro campo.
 
 ## Checklist antes de gravar
 
-Uma linha que falha é um erro: o campo volta a ser perguntado.
+Uma linha que falha é um erro: o campo volta a ser perguntado. Um campo `_por definir_` não é erro.
 
-- [ ] Tipo é `site-completo`, `mini-site`, `microsite` ou `_por definir_`.
-- [ ] Secções: todas estão na lista de `references/rondas.md`, ou é `nenhuma`, ou `_por definir_`.
+- [ ] Nome curto tem 12 caracteres ou menos (é o `short_name` do `site.webmanifest`: mais longo, fica cortado debaixo do ícone).
+- [ ] Tipo é `site-completo`, `mini-site` ou `microsite`.
+- [ ] Língua por defeito é uma só e está na lista. Com Google Translate, a lista tem só essa língua.
+- [ ] Pré-produção, URL da API, Figma e backoffice são URLs completas (`http://` ou `https://`).
+- [ ] Secções: todas estão na lista de `references/rondas.md`, ou é `nenhuma`.
 - [ ] API temporária "sim" tem o site de onde vem.
-- [ ] Nenhum valor da tabela "Não entra" aparece no ficheiro, nem nas notas.
+- [ ] Nenhum valor da paragem 3 ou da paragem 6 aparece no ficheiro.

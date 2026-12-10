@@ -5,7 +5,26 @@ O ficheiro tem estas secções, por esta ordem, com estes rótulos. Um campo sem
 ```markdown
 # <slug>
 
-Informação do projeto que não está em mais nenhum ficheiro. Atualizado: <AAAA-MM-DD>
+Atualizado: <AAAA-MM-DD>
+
+## Para aplicar no projeto
+
+A paragem seguinte grava estes valores no projeto e apaga esta secção.
+
+- **Nome oficial:** <texto>
+- **Nome curto:** <até 12 caracteres>
+- **Origem:** <base-next | cliente irmão: nome>
+- **User-Agent:** <SIGLA - FRONT>
+- **Modo das línguas:** <Google Translate | Traduções do BO>
+- **Língua por defeito:** <pt>
+- **Lista de línguas:** <pt, en>
+- **Pré-produção:** <https://…>
+- **URL da API:** <http://… ou https://…>
+- **websiteId:** <valor | vazio, não é multi-site>
+- **Repositório backend:** <url>
+- **Repositório frontend:** <url>
+- **Figma:** <url>
+- **Backoffice:** <url>
 
 ## Projeto
 
