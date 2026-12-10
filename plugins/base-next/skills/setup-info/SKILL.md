@@ -9,7 +9,7 @@ Resultado: um ficheiro `<slug>.info.md` com toda a informação do cliente recol
 
 Esta skill pergunta; a paragem seguinte só aplica no projeto, sem perguntar. Por isso o info.md tem duas partes:
 
-- **Para aplicar no projeto:** nome, nome curto, origem, User-Agent, línguas, pré-produção, API e links. A paragem seguinte grava-os nos `.env`, no README e no `site.webmanifest`, e apaga cada linha que gravou. Os `_por definir_` ficam até terem resposta.
+- **Para aplicar no projeto:** nome, nome curto, origem, User-Agent, línguas, pré-produção, API e links. A paragem seguinte grava-os nos `.env`, no README e no `site.webmanifest`, e apaga cada linha que gravou; os `_por definir_` ficam até terem resposta. A regra completa está no formato, em `references/resumo.md`.
 - **O resto:** tipo do site, API temporária, secções e module codes, contactos e notas. Não existe em mais nenhum sítio do projeto e fica no info.md.
 
 ## Contexto desta skill
@@ -24,9 +24,10 @@ Cada ficheiro lê-se só no passo que o pede. Os caminhos são relativos à past
 
 ## Onde gravar
 
+- Se a pasta atual se chama `base-next`, não gravas nada: é o template de todos os clientes, e o que lá ficar passa para todos os projetos novos. Para antes da primeira pergunta e diz para abrir o Claude Code na pasta do projeto do cliente ou numa pasta fora da base.
 - A pasta atual é um projeto quando tem `src/clients/`.
-- Dentro de um projeto: `src/clients/<slug>.info.md`, com `<slug>` = nome da pasta do projeto.
-- Fora de um projeto: `./<slug>.info.md`, com `<slug>` = nome curto em minúsculas, com hífens no lugar dos espaços.
+- Dentro de um projeto, se já existe um `src/clients/*.info.md`, atualiza esse ficheiro, com o nome que já tem. Se não existe nenhum, grava em `src/clients/<slug>.info.md`, com `<slug>` = nome da pasta do projeto.
+- Fora de um projeto: `./<slug>.info.md`, com `<slug>` = nome curto em minúsculas, sem acentos e com hífens no lugar dos espaços.
 - Nunca dentro da pasta da skill: a pasta do plugin é substituída a cada atualização e o ficheiro perde-se.
 
 ## Fluxo
@@ -36,7 +37,8 @@ Cada ficheiro lê-se só no passo que o pede. Os caminhos são relativos à past
    - Dentro de um projeto, lê `src/clients/*.info.md`, se existir. Se não existir, pergunta com `AskUserQuestion` se já há um `.info.md` gravado fora do projeto numa sessão anterior ("Não, começar do zero" · "Sim (escreve o caminho em Other)"). Se houver, lê-o.
    - Fora de um projeto, lê o `.info.md` que o utilizador indicar.
    - Nas rondas, pergunta só o que está `_por definir_` ou falha a checklist de `references/valores.md`.
-   - Um valor de "Para aplicar no projeto" que já não está na secção (ou a secção inteira, se já não existe) já foi aplicado: não o voltes a perguntar nem o ponhas outra vez no ficheiro.
+   - Valores já aplicados: a paragem seguinte apaga de "Para aplicar no projeto" cada valor que grava no projeto e, quando não sobra nenhum, deixa na secção só a linha `Aplicado no projeto: <AAAA-MM-DD>`. Um valor que já não está na secção foi aplicado: não o voltes a perguntar nem o ponhas outra vez no ficheiro.
+   - Se o ficheiro não tem a secção "Para aplicar no projeto", é de uma versão antiga da skill: pergunta todos os valores dessa secção e acrescenta-a.
 3. **Lê `references/rondas.md`** e faz as rondas por ordem, cada uma numa única chamada a `AskUserQuestion`. Salta as perguntas que já têm resposta.
 4. **Lê `references/valores.md` e `references/resumo.md`.** Monta o ficheiro e passa a checklist. Apresenta o plano com `ExitPlanMode`, com o caminho do ficheiro, o conteúdo completo e o resultado da checklist. Se o ficheiro veio de fora do projeto, o plano diz que passa para `src/clients/` e que o de fora é apagado.
 5. **Depois de aprovado:**
