@@ -11,13 +11,17 @@ A paragem seguinte só aplica: tudo o que ela precisa tem de estar nesta secçã
 
 | Valor | Onde a paragem seguinte o grava |
 | --- | --- |
-| Nome oficial | `.env.*` (`NEXT_PUBLIC_WEBSITE_NAME`) e título do README |
+| Nome oficial | `.env.*` (`NEXT_PUBLIC_WEBSITE_NAME`), `public/assets/favicon/site.webmanifest` (`name`) e título do README |
 | Nome curto | `public/assets/favicon/site.webmanifest` (`short_name`) |
 | Origem | README (Repositórios → Repo base) |
 | User-Agent | `.env.*` (`NEXT_PUBLIC_USER_AGENT`) |
-| Línguas | `.env.*` e `src/data/navbarConfig.ts` (`googleTranslate`) |
-| Pré-produção, URL da API, websiteId | `.env.*` e README (Ambientes) |
-| Repositórios, Figma, backoffice | README |
+| Línguas | `.env.*` (`NEXT_PUBLIC_LANGUAGES`, `NEXT_PUBLIC_DEFAULT_LANGUAGE`) e `src/data/navbarConfig.ts` (`googleTranslate`) |
+| Pré-produção | `.env.preproduction` (`NEXT_PUBLIC_WEBSITE_URL`, `NEXT_PUBLIC_WEBSITE_HOSTNAME`) e README (Ambientes → Site (PP)) |
+| URL da API | `.env.development` e `.env.preproduction` (`NEXT_PUBLIC_API_URL`) e README (Ambientes → API (PP)) |
+| websiteId | `.env.development` e `.env.preproduction` (`NEXT_PUBLIC_WEBSITE_ID`) |
+| Repositórios, Figma, backoffice | README (Repositórios; Design → Figma; Ambientes → Backoffice (PP)) |
+
+O `.env.development` mantém `NEXT_PUBLIC_WEBSITE_URL=http://localhost:3005`. Os valores do `.env.production` são da paragem 6.
 
 ## Fora da paragem 0
 
@@ -26,6 +30,7 @@ As cores, a fonte, os logótipos, o favicon, a imagem default e as metatags são
 ## Como escrever
 
 - **Nunca inventar.** Sem resposta, o campo fica `_por definir_`.
+- **Não há:** escreve `não há`. É uma resposta, não é `_por definir_`: não volta a ser perguntada, e a paragem seguinte apaga a linha sem gravar nada.
 - **Línguas:** com Google Translate, modo `Google Translate`, por defeito `pt`, lista `pt` (traduz no browser, por isso a lista tem só a língua por defeito). Com traduções do BO, modo `Traduções do BO`, a lista escrita pelo utilizador e uma só língua por defeito, que tem de estar na lista.
 - **API temporária:** com "sim", a URL e o `websiteId` dessa API vão para "Para aplicar", e a linha "API temporária" diz de que site vem e "trocar pela API do cliente antes da produção".
 - **Secções:** só as da lista de `references/rondas.md`, separadas por vírgulas, ou `nenhuma`.
@@ -40,7 +45,7 @@ Uma linha que falha é um erro: o campo volta a ser perguntado. Um campo `_por d
 - [ ] Nome curto tem 12 caracteres ou menos (é o `short_name` do `site.webmanifest`: mais longo, fica cortado debaixo do ícone).
 - [ ] Tipo é `site-completo`, `mini-site` ou `microsite`.
 - [ ] Língua por defeito é uma só e está na lista. Com Google Translate, a lista tem só essa língua.
-- [ ] Pré-produção, URL da API, Figma e backoffice são URLs completas (`http://` ou `https://`).
+- [ ] Pré-produção, URL da API, repositórios, Figma e backoffice são URLs completas (`http://` ou `https://`) e sem espaços. Exceções: `_por definir_` e, nos links, `não há`.
 - [ ] Secções: todas estão na lista de `references/rondas.md`, ou é `nenhuma`.
 - [ ] API temporária "sim" tem o site de onde vem.
 - [ ] Nenhum valor da paragem 3 ou da paragem 6 aparece no ficheiro.

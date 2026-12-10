@@ -40,11 +40,10 @@ Cada ficheiro lê-se só no passo que o pede. Os caminhos são relativos à past
    - Valores já aplicados: a paragem seguinte apaga de "Para aplicar no projeto" cada valor que grava no projeto e, quando não sobra nenhum, deixa na secção só a linha `Aplicado no projeto: <AAAA-MM-DD>`. Um valor que já não está na secção foi aplicado: não o voltes a perguntar nem o ponhas outra vez no ficheiro.
    - Se o ficheiro não tem a secção "Para aplicar no projeto", é de uma versão antiga da skill: pergunta todos os valores dessa secção e acrescenta-a.
 3. **Lê `references/rondas.md`** e faz as rondas por ordem, cada uma numa única chamada a `AskUserQuestion`. Salta as perguntas que já têm resposta.
-4. **Lê `references/valores.md` e `references/resumo.md`.** Monta o ficheiro e passa a checklist. Apresenta o plano com `ExitPlanMode`, com o caminho do ficheiro, o conteúdo completo e o resultado da checklist. Se o ficheiro veio de fora do projeto, o plano diz que passa para `src/clients/` e que o de fora é apagado.
+4. **Lê `references/valores.md` e `references/resumo.md`.** Monta o ficheiro e passa a checklist. Se alguma linha falhar, pergunta só esses campos com `AskUserQuestion`, ainda em modo plano, e passa a checklist outra vez. Quando passar, apresenta o plano com `ExitPlanMode`, com o caminho do ficheiro e o conteúdo completo. Se o ficheiro veio de fora do projeto, o plano diz que passa para `src/clients/` e que o de fora é apagado.
 5. **Depois de aprovado:**
    1. Grava o ficheiro no caminho de "Onde gravar". Se veio de fora do projeto, grava-o em `src/clients/` com o mesmo nome e só depois apaga o de fora.
-   2. Se a checklist tiver falhas, pergunta só esses campos com `AskUserQuestion`, já fora do modo plano, e atualiza o ficheiro.
-   3. Se gravou fora de um projeto, avisa: quando o projeto existir, corre a skill dentro dele e indica este ficheiro, para passar para `src/clients/`.
+   2. Se gravou fora de um projeto, avisa: quando o projeto existir, corre a skill dentro dele e indica este ficheiro, para passar para `src/clients/`.
 
 ## Como perguntar
 
