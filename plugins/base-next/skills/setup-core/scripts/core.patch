@@ -1,0 +1,2071 @@
+diff --git a/src/app/[locale]/(site)/(layout)/types.ts b/src/app/[locale]/(site)/(layout)/types.ts
+index 226a9525..1ae3072b 100644
+--- a/src/app/[locale]/(site)/(layout)/types.ts
++++ b/src/app/[locale]/(site)/(layout)/types.ts
+@@ -1,25 +1,3 @@
+-import { ReactNode } from "react";
+-import { IModuleData } from "@/app/[locale]/(site)/types";
+-import { FloatingButtonRadius, FloatingGroupSide } from "@/components/floatingButtons/types";
+-
+-export interface IFloatingButtonsLayoutProps {
+-  lang: string;
+-  warningsPath?: string;
+-  usefulLinksPath?: string;
+-  side?: FloatingGroupSide;
+-  /** Radius of every button in the group (0 | 8 | 16 | 24). Defaults to `FLOATING_BUTTONS_RADIUS`. */
+-  borderRadius?: FloatingButtonRadius;
+-  /** Defaults to `FLOATING_BUTTONS_TOOLTIPS_ALWAYS_VISIBLE`. */
+-  tooltipsAlwaysVisible?: boolean;
+-  /** Extra buttons rendered after the configured ones (e.g. a dev-only demo). */
+-  children?: ReactNode;
+-}
+-
+-export interface IFloatingButtonsLayoutClientProps extends IFloatingButtonsLayoutProps {
+-  /** Floating buttons modules with all their data, in the BO's order, from `getFloatingButtonsModules`. */
+-  modules: IModuleData[];
+-}
+-
+ export interface ILayoutPageModule {
+   moduleCode: string;
+   sortOrder: number;
+diff --git a/src/app/[locale]/(site)/[...title]/page.tsx b/src/app/[locale]/(site)/[...title]/page.tsx
+index 33017285..c6280fe3 100644
+--- a/src/app/[locale]/(site)/[...title]/page.tsx
++++ b/src/app/[locale]/(site)/[...title]/page.tsx
+@@ -1,14 +1,11 @@
+ import type { Metadata } from "next";
+ import { notFound } from "next/navigation";
+-import { Modules } from "@/app/enum";
+-import { fetchRestrictedAreaPage, readSession } from "@/components/restrictedArea/data/restrictedAreaPageSession";
+ import { langDefault, langs } from "@/data/languageConfig";
+ import { fetchNext } from "@/routes/requests";
+ import { HttpStatus } from "@/routes/HttpStatus";
+-import { apiUrl, hasPoisEnabled } from "@/utils/env";
++import { apiUrl } from "@/utils/env";
+ import { errorElastic } from "@/utils/errorElastic";
+-import { Root } from "@/routes/RouteConfig";
+-import { getApiMetadata, PRIVATE_PAGE_ROBOTS } from "@/utils/metaTags";
++import { getApiMetadata } from "@/utils/metaTags";
+ import { CommonPage } from "./CommonPage";
+ import { ICommonPageParams, IPageData, IPageDataResponse } from "./types";
+ 
+@@ -18,19 +15,13 @@ const pagePath = (title: string[]): string => title.map(encodeURIComponent).join
+ 
+ const pageEndpoint = (lang: string, title: string[]): string => `${apiUrl}/Page/?lang=${lang}&url=/${pagePath(title)}`;
+ 
+-const fetchPublicPage = (endpoint: string) => fetchNext(endpoint).catch(() => null);
+-
+ // Same request as the page: fetch memoization sends it once per render.
+ // The CMS title is shown as it is, without the " - <site>" suffix.
+ export const generateMetadata = async ({ params }: ICommonPageParams): Promise<Metadata> => {
+   const { locale, title } = await params;
+   const lang = toKnownLang(locale);
+-  const endpoint = pageEndpoint(lang, title);
+-  const metadataProps = { locale: lang, path: pagePath(title), absoluteTitle: true };
+-  const isPrivatePage = (await fetchPublicPage(endpoint))?.status === HttpStatus.UNAUTHORIZED;
+ 
+-  if (!isPrivatePage) return getApiMetadata(endpoint, metadataProps);
+-  return getApiMetadata(endpoint, { ...metadataProps, robots: PRIVATE_PAGE_ROBOTS }, await readSession());
++  return getApiMetadata(pageEndpoint(lang, title), { locale: lang, path: pagePath(title), absoluteTitle: true });
+ };
+ 
+ export default async function GenericPage({ params }: ICommonPageParams) {
+@@ -42,11 +33,8 @@ export default async function GenericPage({ params }: ICommonPageParams) {
+ }
+ 
+ async function getCommonPageData(lang: string, title: string[]): Promise<IPageData> {
+-  const endpoint = pageEndpoint(lang, title);
+-  const publicResponse = await fetchPublicPage(endpoint);
+-  // A private page outside the area folder (a friendly URL) answers 401 to the public request.
+-  const isPrivatePage = publicResponse?.status === HttpStatus.UNAUTHORIZED;
+-  const response = isPrivatePage ? await fetchRestrictedAreaPage(endpoint, lang, `${Root(lang)}${pagePath(title)}`) : publicResponse;
++  // A private page answers 401: the core has no restricted area, so it is a 404 here
++  const response = await fetchNext(pageEndpoint(lang, title)).catch(() => null);
+ 
+   if (response?.status !== HttpStatus.OK) {
+     errorElastic(`Failed downloading page data for ${title.join("/")} (lang: ${lang})`);
+@@ -56,9 +44,5 @@ async function getCommonPageData(lang: string, title: string[]): Promise<IPageDa
+   const body: IPageDataResponse | null = await response.json().catch(() => null);
+ 
+   if (!body?.success) return notFound();
+-  // POIs turned off in env (NEXT_PUBLIC_DEFAULT_POIS_ENABLED=false): a page with the p3 module does not exist.
+-  const isPoiPage = body.data.modules?.some((module) => module.moduleCode === Modules.pointsPage);
+-  if (isPoiPage && !hasPoisEnabled) return notFound();
+-
+   return body.data;
+ }
+diff --git a/src/app/[locale]/(site)/layout.tsx b/src/app/[locale]/(site)/layout.tsx
+index 1379aa02..8bdde83c 100644
+--- a/src/app/[locale]/(site)/layout.tsx
++++ b/src/app/[locale]/(site)/layout.tsx
+@@ -1,13 +1,10 @@
+ import Loading from "@/app/[locale]/loading";
+ import { GenericLayoutProps } from "@/app/types";
+ import { Cookies } from "@/components/cookies/Cookies";
+-import { FloatingScrollUpButton } from "@/components/floatingButtons";
+ import { langDefault, langs } from "@/data/languageConfig";
+-import { Paths, Root } from "@/routes/RouteConfig";
+ import { getTranslations } from "next-intl/server";
+ import { Suspense } from "react";
+ import App from "../(layout)/App";
+-import { FloatingButtonsLayout } from "./(layout)/FloatingButtonsLayout";
+ import { FooterLayout, FooterLayoutFallback } from "./(layout)/footer/FooterLayout";
+ import { NavbarLayout, NavbarLayoutFallback } from "./(layout)/navbar/NavbarLayout";
+ 
+@@ -16,14 +13,12 @@ export const revalidate = 1;
+ /**
+  * Shell for every site route.
+  *
+- * Wraps the page content with the navbar (data from the CMS `/Header` page), the floating buttons (from the CMS
+- * `/SidebarAccess` page), the scroll-to-top button (outside their group), the cookies modal (its content loads when
++ * Wraps the page content with the navbar (data from the CMS `/Header` page), the cookies modal (its content loads when
+  * it opens) and the footer (data from the CMS `/Footer` page; logo and name are the navbar's). Themes, layout and the rest of the shell settings live in
+  * `src/data/navbarConfig.ts` and `src/data/footerConfig.ts`.
+  *
+- * The navbar, floating buttons and footer fetch their own data under their own `Suspense`: the page streams at once and
+- * no request holds it back. The navbar and footer fall back to the same component without CMS data; the floating
+- * buttons to nothing, since which buttons show and in what order is the CMS's.
++ * The navbar and footer fetch their own data under their own `Suspense`: the page streams at once and no request
++ * holds it back. Both fall back to the same component without CMS data.
+  *
+  * The outer `Suspense` boundary is required because {@link App} reads `useSearchParams`, which opts the
+  * subtree into client-side rendering unless it sits under one.
+@@ -33,9 +28,6 @@ export default async function SiteLayout({ params, children }: GenericLayoutProp
+   const currentLocale = langs.includes(locale) ? locale : langDefault;
+   const tNavbar = await getTranslations({ locale: currentLocale, namespace: "navbar.header" });
+   const municipalityName = tNavbar("municipality");
+-  // Warnings is an optional section: without it, the warnings button has no "see all" link
+-  const warningsRoute = Paths(currentLocale).avisos?.path;
+-  const warningsPath = warningsRoute && `${Root(currentLocale)}${warningsRoute}`;
+ 
+   return (
+     <Suspense fallback={<Loading />}>
+@@ -46,10 +38,6 @@ export default async function SiteLayout({ params, children }: GenericLayoutProp
+         <main id="mainContent" className="page-content__container" tabIndex={-1}>
+           {children}
+         </main>
+-        <Suspense fallback={null}>
+-          <FloatingButtonsLayout lang={currentLocale} warningsPath={warningsPath} />
+-        </Suspense>
+-        <FloatingScrollUpButton />
+         <Cookies lang={currentLocale} />
+         <Suspense fallback={<FooterLayoutFallback municipalityName={municipalityName} />}>
+           <FooterLayout lang={currentLocale} municipalityName={municipalityName} />
+diff --git a/src/app/[locale]/(site)/page.tsx b/src/app/[locale]/(site)/page.tsx
+index e185fc44..ecaec37d 100644
+--- a/src/app/[locale]/(site)/page.tsx
++++ b/src/app/[locale]/(site)/page.tsx
+@@ -1,36 +1,11 @@
+-import { JSX } from "react";
+ import type { Metadata } from "next";
+-import { notFound } from "next/navigation";
+-import { buildEndpoint, GeneralEndpoint } from "@/routes/Endpoint";
+-import { fetchNext } from "@/routes/requests";
+-import { errorElastic } from "@/utils/errorElastic";
+ import { getHomeMetadata } from "@/utils/metaTags";
+-import { toKnownLang } from "./(layout)/layoutPageModules";
+-import { HomePage } from "./home/HomePage";
+-import { IPageData, IPageDataResponse } from "./[...title]/types";
+-import { LocalePageProps, SearchParamKeys } from "./types";
+-
+-// The homepage and its modules; null when the request fails, so the page answers 404
+-const getHomepage = async (locale: string): Promise<IPageData | null> => {
+-  try {
+-    const res = await fetchNext(buildEndpoint(GeneralEndpoint.Home, { [SearchParamKeys.LANG]: locale }));
+-    if (res.status !== 200) throw new Error(`Status ${res.status}`);
+-    const response: IPageDataResponse = await res.json();
+-    return response.success ? response.data : null;
+-  } catch {
+-    errorElastic(`Failed downloading Homepage for lang:${locale}`);
+-    return null;
+-  }
+-};
++import { LocalePageProps } from "./types";
+ 
+ // "<site> | <tagline>" from metatags.json, without the " - <site>" suffix of the other pages
+ export const generateMetadata = async ({ params }: LocalePageProps): Promise<Metadata> => getHomeMetadata((await params).locale);
+ 
+-export default async function RouterPage({ params }: LocalePageProps): Promise<JSX.Element> {
+-  const { locale } = await params;
+-  const lang = toKnownLang(locale);
+-  const data = await getHomepage(locale);
+-  if (!data) return notFound();
+-
+-  return <HomePage pageData={data} lang={lang} />;
++// Empty on purpose: the core has no homepage modules, each client builds its own home
++export default function RouterPage() {
++  return null;
+ }
+diff --git a/src/app/api/pageStatus/route.ts b/src/app/api/pageStatus/route.ts
+index 38ca47ec..5d4c4695 100644
+--- a/src/app/api/pageStatus/route.ts
++++ b/src/app/api/pageStatus/route.ts
+@@ -3,9 +3,8 @@
+ // Internal page-existence check used by proxy.ts
+ // Proxy only receives the small response { success }, never the full page body.
+ import { langDefault, langs } from "@/data/languageConfig";
+-import { HttpStatus } from "@/routes/HttpStatus";
+ import { buildApiHeaders } from "@/routes/headers";
+-import { apiUrl, hasAreaReservedEnabled } from "@/utils/env";
++import { apiUrl } from "@/utils/env";
+ import { NextResponse } from "next/server";
+ 
+ // Characters that could break out of the `url=` query value and inject extra params
+@@ -29,9 +28,6 @@ export async function GET(request: Request) {
+     const headers = buildApiHeaders();
+     const res = await fetch(`${apiUrl}/Page/?lang=${lang}&url=${url}`, { headers: headers, cache: "no-store" });
+ 
+-    // AR Page - let from "user token" decide pageStatus
+-    if (hasAreaReservedEnabled && res.status === HttpStatus.UNAUTHORIZED) return NextResponse.json({ success: true });
+-
+     return NextResponse.json({ success: res.ok });
+   } catch {
+     // On upstream error, let the common page decide.
+diff --git a/src/app/uploads/[...path]/route.ts b/src/app/uploads/[...path]/route.ts
+index 8c865e10..f04f095e 100644
+--- a/src/app/uploads/[...path]/route.ts
++++ b/src/app/uploads/[...path]/route.ts
+@@ -1,6 +1,5 @@
+ import { Agent, fetch as undiciFetch } from "undici";
+ 
+-import { readSession } from "@/components/restrictedArea/data/restrictedAreaPageSession";
+ import { buildApiHeaders } from "@/routes/headers";
+ 
+ const dispatcher = process.env.NODE_ENV === "development" ? new Agent({ connect: { rejectUnauthorized: false } }) : undefined;
+@@ -17,10 +16,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ path: st
+   const search = new URL(req.url).search;
+   const upstream = `${apiUrl.replace(/\/$/, "")}/uploads/${path.join("/")}${search}`;
+ 
+-  // Files of restricted area pages answer 401 without the API headers and the visitor's session.
+-  const session = await readSession();
+-  const upstreamHeaders = buildApiHeaders(session.token ? { Authorization: `Bearer ${session.token}` } : undefined);
+-  if (session.cookie) upstreamHeaders.set("Cookie", session.cookie);
++  // Files of private pages answer 401 without a session: the core has no restricted area, so they stay closed
++  const upstreamHeaders = buildApiHeaders();
+   const range = req.headers.get("range");
+   if (range) upstreamHeaders.set("range", range);
+ 
+diff --git a/src/assets/i18n/languages/en/index.tsx b/src/assets/i18n/languages/en/index.tsx
+index 2362bc61..5290caba 100644
+--- a/src/assets/i18n/languages/en/index.tsx
++++ b/src/assets/i18n/languages/en/index.tsx
+@@ -1,73 +1,25 @@
+-import accessibility from "./accessibility.json";
+ import cookies from "./cookies.json";
+-import contactForm from "./contactForm.json";
+-import customForms from "./customForms.json";
+-import events from "./events.json";
+ import footer from "./footer.json";
+-import formFeedback from "./formFeedback.json";
+ import general from "./general.json";
+ import home from "./home.json";
+-import generics from "./generics.json";
+-import imagesVideos from "./imagesVideos.json";
+-import map from "./map.json";
+-import meetings from "./meetings.json";
+-import documents from "./documents.json";
+ import navbar from "./navbar.json";
+-import news from "./news.json";
+-import bannerLink from "./bannerLink.json";
+ import newsletter from "./newsletter.json";
+-import pois from "./pois.json";
+ import preview from "./preview.json";
+-import publications from "./publications.json";
+-import cofinancing from "./cofinancing.json";
+ import search from "./search.json";
+-import tagTitles from "./tagTitles.json";
+-import walks from "./walks.json";
+-import invest from "./invest.json";
+-import animalShelter from "./animalShelter.json";
+-import services from "./services.json";
+-import tourism from "./tourism.json";
+ import header from "./header.json";
+-import warnings from "./warnings.json";
+ import metatags from "./metatags.json";
+-import restrictedArea from "./restrictedArea.json";
+-import executive from "./executive.json";
+ 
+ export const en = {
+-  accessibility: accessibility,
+   cookies: cookies,
+-  contactForm: contactForm,
+-  customForms: customForms,
+-  events: events,
+   footer: footer,
+-  formFeedback: formFeedback,
+   general: general,
+   home: home,
+-  generics: generics,
+-  imagesVideos: imagesVideos,
+-  map: map,
+-  meetings: meetings,
+-  documents: documents,
+   navbar: navbar,
+-  news: news,
+-  bannerLink: bannerLink,
+   newsletter: newsletter,
+-  pois: pois,
+   preview: preview,
+-  publications: publications,
+-  cofinancing: cofinancing,
+   search: search,
+-  tagTitles: tagTitles,
+-  walks: walks,
+-  invest: invest,
+-  animalShelter: animalShelter,
+-  services: services,
+-  tourism: tourism,
+   header: header,
+-  warnings: warnings,
+   metatags: metatags,
+-  restrictedArea: restrictedArea,
+-  executive: executive,
+ };
+ 
+ export default en;
+diff --git a/src/assets/i18n/languages/pt/index.tsx b/src/assets/i18n/languages/pt/index.tsx
+index f90b86b2..3c5fb836 100644
+--- a/src/assets/i18n/languages/pt/index.tsx
++++ b/src/assets/i18n/languages/pt/index.tsx
+@@ -1,73 +1,25 @@
+-import accessibility from "./accessibility.json";
+ import cookies from "./cookies.json";
+-import customForms from "./customForms.json";
+-import events from "./events.json";
+ import footer from "./footer.json";
+ import general from "./general.json";
+ import home from "./home.json";
+-import generics from "./generics.json";
+-import imagesVideos from "./imagesVideos.json";
+-import map from "./map.json";
+-import meetings from "./meetings.json";
+-import documents from "./documents.json";
+ import navbar from "./navbar.json";
+-import news from "./news.json";
+-import bannerLink from "./bannerLink.json";
+ import newsletter from "./newsletter.json";
+-import pois from "./pois.json";
+ import preview from "./preview.json";
+-import publications from "./publications.json";
+-import cofinancing from "./cofinancing.json";
+ import search from "./search.json";
+-import walks from "./walks.json";
+-import formFeedback from "./formFeedback.json";
+-import tagTitles from "./tagTitles.json";
+-import contactForm from "./contactForm.json";
+-import invest from "./invest.json";
+-import animalShelter from "./animalShelter.json";
+-import services from "./services.json";
+-import tourism from "./tourism.json";
+ import header from "./header.json";
+-import warnings from "./warnings.json";
+ import metatags from "./metatags.json";
+-import restrictedArea from "./restrictedArea.json";
+-import executive from "./executive.json";
+ 
+ export const pt = {
+-  accessibility: accessibility,
+-  contactForm: contactForm,
+   cookies: cookies,
+-  customForms: customForms,
+-  events: events,
+-  formFeedback: formFeedback,
+   footer: footer,
+   general: general,
+   home: home,
+-  generics: generics,
+-  imagesVideos: imagesVideos,
+-  map: map,
+-  meetings: meetings,
+-  documents: documents,
+   navbar: navbar,
+-  news: news,
+-  bannerLink: bannerLink,
+   newsletter: newsletter,
+-  pois: pois,
+   preview: preview,
+-  publications: publications,
+-  cofinancing: cofinancing,
+   search: search,
+-  walks: walks,
+-  tagTitles: tagTitles,
+-  invest: invest,
+-  animalShelter: animalShelter,
+-  services: services,
+-  tourism: tourism,
+   header: header,
+-  warnings: warnings,
+   metatags: metatags,
+-  restrictedArea: restrictedArea,
+-  executive: executive,
+ };
+ 
+ export default pt;
+diff --git a/src/assets/images/index.tsx b/src/assets/images/index.tsx
+index 46a3a91b..d5c71f98 100644
+--- a/src/assets/images/index.tsx
++++ b/src/assets/images/index.tsx
+@@ -22,462 +22,41 @@
+ 
+ // === Single-domain assets ===
+ 
+-// animalShelter - consumed by AnimalShelter and KennelResults
+-import IconCat from "./animalShelter/cat-icon.svg";
+-import IconDog from "./animalShelter/dog-icon.svg";
+-import IconDefault from "./animalShelter/default-icon.svg";
+-import GenderIcon from "./animalShelter/gender-icon.svg";
+-import SizeIcon from "./animalShelter/size-icon.svg";
+-
+-// events - consumed by events
+-import ClockIcon from "./events/icon-clock.svg";
+-import AgeRangeIcon from "./events/age-range-icon.svg";
+-import EventDurationIcon from "./events/duration-icon.svg";
+-import DateIcon from "./events/date-icon.svg";
+-import ObliqualArrow from "./events/obliqual-arrow-right.svg";
+-import PriceIcon from "./events/price-icon.svg";
+-
+-// generics/
+-import MapPoint from "./generics/map-point.svg";
+-
+-// imagesVideos/
+-import PlayIcon from "./imagesVideos/play-icon.svg";
+-
+-// map/
+-import PointPlusIcon from "./map/point-plus.svg";
+-
+-// navbar/
+-// TODO: placeholder house icon — replace the file at ./navbar/landing-icon.svg with the
+ // final design asset. Same path, so no code here has to change.
+ import Landing from "./navbar/landing-icon.svg";
+ 
+ // === Cross-domain / shared-component assets ===
+-import PauseIcon from "./shared/pause-icon.svg";
+ 
+ // shared/arrows
+-import ArrowUp from "./shared/arrows/arrow-up-icon.svg";
+-import ArrowDown from "./shared/arrows/arrow-down-icon.svg";
+-import ArrowLeft from "./shared/arrows/arrow-left-icon.svg";
+ import ArrowRight from "./shared/arrows/arrow-right-icon.svg";
+-import ArrowDownBoxFillIcon from "./shared/arrows/arrow-down-box-fill-icon.svg";
+-import ArrowDownBoxIcon from "./shared/arrows/arrow-down-box-icon.svg";
+-import ArrowLeftBoxFillIcon from "./shared/arrows/arrow-left-box-fill-icon.svg";
+-import ArrowLeftBoxIcon from "./shared/arrows/arrow-left-box-icon.svg";
+-import ArrowRightBoxFillIcon from "./shared/arrows/arrow-right-box-fill-icon.svg";
+-import ArrowRightBoxIcon from "./shared/arrows/arrow-right-box-icon.svg";
+-import ArrowUpBoxFillIcon from "./shared/arrows/arrow-up-box-fill-icon.svg";
+-import ArrowUpBoxIcon from "./shared/arrows/arrow-up-box-icon.svg";
+-import BackArrowIcon from "./shared/arrows/back-arrow-icon.svg";
+ import ChevronDownIcon from "./shared/arrows/chevron-down-icon.svg";
+ import ChevronLeftIcon from "./shared/arrows/chevron-left-icon.svg";
+ import ChevronRightIcon from "./shared/arrows/chevron-right-icon.svg";
+-import ChevronUpIcon from "./shared/arrows/chevron-up-icon.svg";
+-import ChevronLeftDownIcon from "./shared/arrows/chevron-left-down-icon.svg";
+-import ChevronLeftUpIcon from "./shared/arrows/chevron-left-up-icon.svg";
+-import ChevronRightDownIcon from "./shared/arrows/chevron-right-down-icon.svg";
+-import ChevronRightUpIcon from "./shared/arrows/chevron-right-up-icon.svg";
+-import CircleDownArrowFillIcon from "./shared/arrows/circle-down-arrow-fill-icon.svg";
+-import CircleDownArrowIcon from "./shared/arrows/circle-down-arrow-icon.svg";
+-import CircleLeftArrowFillIcon from "./shared/arrows/circle-left-arrow-fill-icon.svg";
+-import CircleLeftArrowIcon from "./shared/arrows/circle-left-arrow-icon.svg";
+-import CircleRightArrowFillIcon from "./shared/arrows/circle-right-arrow-fill-icon.svg";
+-import CircleRightArrowIcon from "./shared/arrows/circle-right-arrow-icon.svg";
+-import CircleUpArrowFillIcon from "./shared/arrows/circle-up-arrow-fill-icon.svg";
+-import CircleUpArrowIcon from "./shared/arrows/circle-up-arrow-icon.svg";
+-import CircleMinusFillIcon from "./shared/arrows/circle-minus-fill-icon.svg";
+-import CircleMinusIcon from "./shared/arrows/circle-minus-icon.svg";
+-import CirclePlusFillIcon from "./shared/arrows/circle-plus-fill-icon.svg";
+-import CirclePlusIcon from "./shared/arrows/circle-plus-icon.svg";
+-import DiagonalDownLeftIcon from "./shared/arrows/diagonal-down-left-icon.svg";
+-import DiagonalDownRightIcon from "./shared/arrows/diagonal-down-right-icon.svg";
+-import DiagonalUpLeftIcon from "./shared/arrows/diagonal-up-left-icon.svg";
+-import DiagonalUpRightIcon from "./shared/arrows/diagonal-up-right-icon.svg";
+-import SkipBackFillIcon from "./shared/arrows/skip-back-fill-icon.svg";
+-import SkipBackIcon from "./shared/arrows/skip-back-icon.svg";
+-import SkipDownFillIcon from "./shared/arrows/skip-down-fill-icon.svg";
+-import SkipDownIcon from "./shared/arrows/skip-down-icon.svg";
+-import SkipForwardFillIcon from "./shared/arrows/skip-forward-fill-icon.svg";
+-import SkipForwardIcon from "./shared/arrows/skip-forward-icon.svg";
+-import SkipUpFillIcon from "./shared/arrows/skip-up-fill-icon.svg";
+-import SkipUpIcon from "./shared/arrows/skip-up-icon.svg";
+-import DownloadIcon from "./shared/arrows/download-icon.svg";
+-import ExternalLinkIcon from "./shared/arrows/external-link-icon.svg";
+-import InArrowIcon from "./shared/arrows/in-arrow-icon.svg";
+-import OutArrowIcon from "./shared/arrows/out-arrow-icon.svg";
+-import LeftRightIcon from "./shared/arrows/left-right-icon.svg";
+-import UpDownIcon from "./shared/arrows/up-down-icon.svg";
+-import MaximizeIcon from "./shared/arrows/maximize-icon.svg";
+-import MinusIcon from "./shared/arrows/minus-icon.svg";
+-import PlusIcon from "./shared/arrows/plus-icon.svg";
+-import SwitchIcon from "./shared/arrows/switch-icon.svg";
+-import TurnLeftIcon from "./shared/arrows/turn-left-icon.svg";
+-import TurnRightIcon from "./shared/arrows/turn-right-icon.svg";
+-
+-// shared/header/ — consumed by Header/parts/HeaderDecoration.
+-// Per-site artwork: to rebrand a site, replace the file at this path — same
+-// name, so no code has to change. Keep `fill="currentColor"` so the header theme
+-// colours it, and keep the opacity inside the SVG.
+-import HeaderDecorationImage from "./shared/header/header-decoration-image.svg";
+-
+-// shared/documents/ — consumed by shared/Documents/DocumentDownload/constants.tsx (getDocIcon)
+-import DefaultFile from "./shared/documents/default-file-icon.svg";
+-import DocumentsDownload from "./shared/documents/documents-download-icon.svg";
+-import AviIcon from "./shared/documents/avi-icon.svg";
+-import DocIcon from "./shared/documents/doc-icon.svg";
+-import DocxIcon from "./shared/documents/docx-icon.svg";
+-import GifIcon from "./shared/documents/gif-icon.svg";
+-import GpxIcon from "./shared/documents/gpx-icon.svg";
+-import JpegIcon from "./shared/documents/jpeg-icon.svg";
+-import JpgIcon from "./shared/documents/jpg-icon.svg";
+-import KmlIcon from "./shared/documents/kml-icon.svg";
+-import MovIcon from "./shared/documents/mov-icon.svg";
+-import Mp3Icon from "./shared/documents/mp3-icon.svg";
+-import Mp4Icon from "./shared/documents/mp4-icon.svg";
+-import MpgIcon from "./shared/documents/mpg-icon.svg";
+-import PdfIcon from "./shared/documents/pdf-icon.svg";
+-import PngIcon from "./shared/documents/png-icon.svg";
+-import PptxIcon from "./shared/documents/pptx-icon.svg";
+-import RarIcon from "./shared/documents/rar-icon.svg";
+-import SvgIcon from "./shared/documents/svg-icon.svg";
+-import TxtIcon from "./shared/documents/txt-icon.svg";
+-import XlsIcon from "./shared/documents/xls-icon.svg";
+-import XlsxIcon from "./shared/documents/xlsx-icon.svg";
+-import XmlIcon from "./shared/documents/xml-icon.svg";
+-import ZipIcon from "./shared/documents/zip-icon.svg";
+-
+-// shared/floatingButton - consumed by FloatingButton and the floatingButtons components
+-import FloatingIconMobile from "./shared/floatingButton/floating-icon-mobile.svg";
+-import UsefulLinksIcon from "./shared/floatingButton/useful-links-icon.svg";
+-import ChatBotIcon from "./shared/floatingButton/chat-bot-icon.svg";
+-import InteractiveMapIcon from "./shared/floatingButton/interactive-map-icon.svg";
+-import OnlineServicesIcon from "./shared/floatingButton/online-services-icon.svg";
+-import ReportIncidentsIcon from "./shared/floatingButton/report-incidents-icon.svg";
+-import SubscribeNewsletterIcon from "./shared/floatingButton/subscribe-newsletter-icon.svg";
+-import WarningIcon from "./shared/floatingButton/warning-icon.svg";
+-import WeatherIcon from "./shared/floatingButton/weather-icon.svg";
+-import TemperatureIcon from "./shared/floatingButton/temperature.svg";
+-
+-// shared/input/ — consumed by Input
+-import CheckIcon from "./shared/input/check-icon.svg";
+-
+-// shared/restrictedArea
+-import EyeFillIcon from "./shared/restrictedArea/eye-fill-icon.svg";
+-import EyeIcon from "./shared/restrictedArea/eye-icon.svg";
+-import EyeSlashFillIcon from "./shared/restrictedArea/eye-slash-fill-icon.svg";
+-import EyeSlashIcon from "./shared/restrictedArea/eye-slash-icon.svg";
+-import LogoutIcon from "./shared/restrictedArea/logout-icon.svg";
+-import ReservedAreaLoginFillIcon from "./shared/restrictedArea/reserved-area-login-fill-icon.svg";
+-import ReservedAreaLogin from "./shared/restrictedArea/reserved-area-login.svg";
+-import SolidEyeIcon from "./shared/restrictedArea/solid-eye-icon.svg";
+-import UnprotectedFillIcon from "./shared/restrictedArea/unprotected-fill-icon.svg";
+-import UnprotectedIcon from "./shared/restrictedArea/unprotected-icon.svg";
+ 
+ // shared/routes/
+-import CalendarFillIcon from "./shared/routes/calendar-fill-icon.svg";
+-import CalendarIcon from "./shared/routes/calendar-icon.svg";
+-import RoutesClockFillIcon from "./shared/routes/clock-fill-icon.svg";
+-import RoutesClockIcon from "./shared/routes/clock-icon.svg";
+-import DirectionFillIcon from "./shared/routes/direction-fill-icon.svg";
+-import DirectionIcon from "./shared/routes/direction-icon.svg";
+-import FlagFillIcon from "./shared/routes/flag-fill-icon.svg";
+-import FlagIcon from "./shared/routes/flag-icon.svg";
+-import LocationFillIcon from "./shared/routes/location-fill-icon.svg";
+-import LocationIcon from "./shared/routes/location-icon.svg";
+-import LocationMapFillIcon from "./shared/routes/location-map-fill-icon.svg";
+-import LocationMapIcon from "./shared/routes/location-map-icon.svg";
+-import LocationPinFillIcon from "./shared/routes/location-pin-fill-icon.svg";
+-import LocationPinIcon from "./shared/routes/location-pin-icon.svg";
+-import RoutesMapFillIcon from "./shared/routes/map-fill-icon.svg";
+-import MapIcon from "./shared/routes/map-icon.svg";
+-import PathDownIcon from "./shared/routes/path-down-icon.svg";
+-import PathUpIcon from "./shared/routes/path-up-icon.svg";
+-import SearchFillIcon from "./shared/routes/search-fill-icon.svg";
+ import SearchIcon from "./shared/routes/search-icon.svg";
+-import SignsFillIcon from "./shared/routes/signs-fill-icon.svg";
+-import SignsIcon from "./shared/routes/signs-icon.svg";
+-import SleepSlopeDownIcon from "./shared/routes/sleep-slope-down-icon.svg";
+-import SleepSlopeUpIcon from "./shared/routes/sleep-slope-up-icon.svg";
+-import SunFillIcon from "./shared/routes/sun-fill-icon.svg";
+-import SunIcon from "./shared/routes/sun-icon.svg";
+-import RoutesTimeFillIcon from "./shared/routes/time-fill-icon.svg";
+-import TimeIcon from "./shared/routes/time-icon.svg";
+-import TreeFillIcon from "./shared/routes/tree-fill-icon.svg";
+-import TreeIcon from "./shared/routes/tree-icon.svg";
+ 
+ // shared/servicesForms/
+-import ChartsFillIcon from "./shared/servicesForms/charts-fill-icon.svg";
+-import ChartsIcon from "./shared/servicesForms/charts-icon.svg";
+-import CheckmarkIcon from "./shared/servicesForms/checkmark-icon.svg";
+-import CircleInfoFillIcon from "./shared/servicesForms/circle-info-fill-icon.svg";
+ import CircleInfoIcon from "./shared/servicesForms/circle-info-icon.svg";
+-import CircleInfoInvertedFillIcon from "./shared/servicesForms/circle-info-inverted-fill-icon.svg";
+-import CircleInfoInvertedIcon from "./shared/servicesForms/circle-info-inverted-icon.svg";
+ import CloseIcon from "./shared/servicesForms/close-icon.svg";
+-import DeleteFillIcon from "./shared/servicesForms/delete-fill-icon.svg";
+-import DeleteIcon from "./shared/servicesForms/delete-icon.svg";
+-import LabelFillIcon from "./shared/servicesForms/label-fill-icon.svg";
+-import LabelIcon from "./shared/servicesForms/label-icon.svg";
+-import StarIcon from "./shared/servicesForms/star-icon.svg";
+-import ThumbDownFillIcon from "./shared/servicesForms/thumb-down-fill-icon.svg";
+-import ThumbDownIcon from "./shared/servicesForms/thumb-down-icon.svg";
+-import ThumbUpFillIcon from "./shared/servicesForms/thumb-up-fill-icon.svg";
+-import ThumbUpIcon from "./shared/servicesForms/thumb-up-icon.svg";
+ 
+ // shared/socialMedia/ — consumed by Share and ShareLeftButton (notification: Toast warning)
+-import EllipsisIcon from "./shared/socialMedia/ellipsisIcon.svg";
+-import EnvelopeIcon from "./shared/socialMedia/envelope-icon.svg";
+-import EnvelopeFillIcon from "./shared/socialMedia/envelope-fill-icon.svg";
+-import FacebookIcon from "./shared/socialMedia/facebook-icon.svg";
+-import FacebookFillIcon from "./shared/socialMedia/facebook-fill-icon.svg";
+ import GlobeIcon from "./shared/socialMedia/globe-icon.svg";
+-import LinkedinIcon from "./shared/socialMedia/linkedin-icon.svg";
+-import LinkIcon from "./shared/socialMedia/link-icon.svg";
+-import NotificationIcon from "./shared/socialMedia/notification-icon.svg";
+-import PhoneIcon from "./shared/socialMedia/phone-icon.svg";
+-import PhoneFillIcon from "./shared/socialMedia/phone-fill-icon.svg";
+-import ShareIcon from "./shared/socialMedia/share-icon.svg";
+-import TwitterIcon from "./shared/socialMedia/twitter-icon.svg";
+-import WhatsAppIcon from "./shared/socialMedia/whatsapp-icon.svg";
+-import EmailIcon from "./shared/socialMedia/email-icon.svg";
+-
+-// walks/
+-// TODO: Remove the route components when on the closed design side
+-import DistanceIconMobile from "./walks/distance-icon-mobile.svg";
+-import DurationIconMobile from "./walks/duration-icon-mobile.svg";
+-import DifficultyIconMobile from "./walks/difficulty-icon-mobile.svg";
+-import ElevationIconMobile from "./walks/elevation-gain-icon-mobile.svg";
+-import TypeIconMobile from "./walks/type-icon-mobile.svg";
+-import RecommendedSeasonIconMobile from "./walks/recommended-season-icon-mobile.svg";
+-import StartingPointIconMobile from "./walks/startingpoint-icon-mobile.svg";
+-
+-import DistanceIcon from "./walks/distance-icon.svg";
+-import DurationIcon from "./walks/duration-icon.svg";
+-import DifficultyIcon from "./walks/difficulty-icon.svg";
+-import ElevationIcon from "./walks/elevation-gain.svg";
+-import TypeIcon from "./walks/type-icon.svg";
+-import RecommendedSeasonIcon from "./walks/recommended-season-icon.svg";
+-import StartingPointIcon from "./walks/startingpoint-icon.svg";
+ 
+ export {
+-  // AnimalShelter
+-  IconDefault,
+-  IconDog,
+-  IconCat,
+-  GenderIcon,
+-  SizeIcon,
+-  // Events
+-  ClockIcon,
+-  AgeRangeIcon,
+-  EventDurationIcon,
+-  DateIcon,
+-  ObliqualArrow,
+-  PriceIcon,
+-  ClockIcon as IconClock,
+-  AgeRangeIcon as IconUser,
+-  EventDurationIcon as IStopWatch,
+-  DateIcon as IconDate,
+-  PriceIcon as ITag,
+-  // Generics
+-  MapPoint,
+-  // ImagesVideos
+-  PlayIcon,
+-  // Map
+-  PointPlusIcon,
+   // Navbar
+   Landing,
+   // Arrows
+-  ArrowDownBoxFillIcon,
+-  ArrowDownBoxIcon,
+-  ArrowLeftBoxFillIcon,
+-  ArrowLeftBoxIcon,
+-  ArrowRightBoxFillIcon,
+-  ArrowRightBoxIcon,
+-  ArrowUpBoxFillIcon,
+-  ArrowUpBoxIcon,
+-  BackArrowIcon,
+-  ChevronUpIcon,
+-  ChevronLeftDownIcon,
+-  ChevronLeftUpIcon,
+-  ChevronRightDownIcon,
+-  ChevronRightUpIcon,
+-  CircleDownArrowFillIcon,
+-  CircleDownArrowIcon,
+-  CircleLeftArrowFillIcon,
+-  CircleLeftArrowIcon,
+-  CircleRightArrowFillIcon,
+-  CircleRightArrowIcon,
+-  CircleUpArrowFillIcon,
+-  CircleUpArrowIcon,
+-  CircleMinusFillIcon,
+-  CircleMinusIcon,
+-  CirclePlusFillIcon,
+-  CirclePlusIcon,
+-  DiagonalDownLeftIcon,
+-  DiagonalDownRightIcon,
+-  DiagonalUpLeftIcon,
+-  DiagonalUpRightIcon,
+-  SkipBackFillIcon,
+-  SkipBackIcon,
+-  SkipDownFillIcon,
+-  SkipDownIcon,
+-  SkipForwardFillIcon,
+-  SkipForwardIcon,
+-  SkipUpFillIcon,
+-  SkipUpIcon,
+-  DownloadIcon,
+-  ExternalLinkIcon,
+-  InArrowIcon,
+-  OutArrowIcon,
+-  LeftRightIcon,
+-  UpDownIcon,
+-  SwitchIcon,
+-  TurnLeftIcon,
+-  TurnRightIcon,
+   ArrowRight,
+-  ArrowLeft,
+-  ArrowUp,
+-  ArrowDown,
+   ChevronDownIcon,
+   ChevronRightIcon,
+   ChevronLeftIcon,
+-  MaximizeIcon,
+-  MinusIcon,
+-  PlusIcon,
+-  // Banner
+-  HeaderDecorationImage,
+-  // Documents
+-  DefaultFile,
+-  DocumentsDownload,
+-  AviIcon,
+-  DocIcon,
+-  DocxIcon,
+-  GifIcon,
+-  GpxIcon,
+-  JpegIcon,
+-  JpgIcon,
+-  KmlIcon,
+-  MovIcon,
+-  Mp3Icon,
+-  Mp4Icon,
+-  MpgIcon,
+-  PdfIcon,
+-  PngIcon,
+-  PptxIcon,
+-  RarIcon,
+-  SvgIcon,
+-  TxtIcon,
+-  XlsIcon,
+-  XlsxIcon,
+-  XmlIcon,
+-  ZipIcon,
+-  // FloatingButtons
+-  FloatingIconMobile,
+-  UsefulLinksIcon,
+-  ChatBotIcon,
+-  InteractiveMapIcon,
+-  OnlineServicesIcon,
+-  ReportIncidentsIcon,
+-  SubscribeNewsletterIcon,
+-  WeatherIcon,
+-  TemperatureIcon,
+-  WarningIcon,
+-  // Input
+-  CheckIcon,
+-  // RestrictedArea
+-  EyeFillIcon,
+-  EyeIcon,
+-  EyeSlashFillIcon,
+-  EyeSlashIcon,
+-  LogoutIcon,
+-  ReservedAreaLoginFillIcon,
+-  ReservedAreaLogin,
+-  SolidEyeIcon,
+-  UnprotectedFillIcon,
+-  UnprotectedIcon,
+   // Routes
+-  CalendarFillIcon,
+-  CalendarIcon,
+-  RoutesClockFillIcon,
+-  RoutesClockIcon,
+-  DirectionFillIcon,
+-  DirectionIcon,
+-  FlagFillIcon,
+-  FlagIcon,
+-  LocationFillIcon,
+-  LocationIcon,
+-  LocationMapFillIcon,
+-  LocationMapIcon,
+-  LocationPinFillIcon,
+-  LocationPinIcon,
+-  RoutesMapFillIcon,
+-  MapIcon,
+-  PathDownIcon,
+-  PathUpIcon,
+-  SearchFillIcon,
+   SearchIcon,
+-  SignsFillIcon,
+-  SignsIcon,
+-  SleepSlopeDownIcon,
+-  SleepSlopeUpIcon,
+-  SunFillIcon,
+-  SunIcon,
+-  RoutesTimeFillIcon,
+-  TimeIcon,
+-  TreeFillIcon,
+-  TreeIcon,
+   // ServicesForms
+-  ChartsFillIcon,
+-  ChartsIcon,
+-  CircleInfoFillIcon,
+   CircleInfoIcon,
+-  CircleInfoInvertedFillIcon,
+-  CheckmarkIcon,
+-  NotificationIcon,
+-  CircleInfoInvertedIcon,
+   CloseIcon,
+-  DeleteFillIcon,
+-  DeleteIcon,
+-  LabelFillIcon,
+-  LabelIcon,
+-  StarIcon,
+-  ThumbDownFillIcon,
+-  ThumbDownIcon,
+-  ThumbUpFillIcon,
+-  ThumbUpIcon,
+   // SocialMedia
+-  EllipsisIcon,
+-  EnvelopeIcon,
+-  EnvelopeFillIcon,
+-  FacebookIcon,
+-  FacebookFillIcon,
+-  LinkedinIcon,
+-  LinkIcon,
+-  ShareIcon,
+-  TwitterIcon,
+-  WhatsAppIcon,
+-  EmailIcon,
+-  PhoneIcon,
+-  PhoneFillIcon,
+   GlobeIcon,
+ 
+-  // Cross-domain / shared-component
+-  PauseIcon,
+-
+-  // Pois
+-
+-  //walks
+-  DistanceIconMobile,
+-  DurationIconMobile,
+-  DifficultyIconMobile,
+-  ElevationIconMobile,
+-  TypeIconMobile,
+-  RecommendedSeasonIconMobile,
+-  StartingPointIconMobile,
+-  DistanceIcon,
+-  DurationIcon,
+-  DifficultyIcon,
+-  ElevationIcon,
+-  TypeIcon,
+-  RecommendedSeasonIcon,
+-  StartingPointIcon,
+ };
+diff --git a/src/components/cookies/Cookies.md b/src/components/cookies/Cookies.md
+index 18d8302d..fa7b5fb1 100644
+--- a/src/components/cookies/Cookies.md
++++ b/src/components/cookies/Cookies.md
+@@ -26,8 +26,7 @@ The modal is plain markup (`role="dialog"`, `aria-modal`), rendered only while
+ open, with the shared `FocusTrap` keeping the focus inside. Focus moves into the
+ dialog on open and goes back to where it was on close.
+ 
+-The backdrop is a dark layer (84%) with a 3px blur of the page behind it, the same as the
+-CustomForm confirmation dialog. There is no close button, and a click on the backdrop does nothing. Escape only
++The backdrop is a dark layer (84%) with a 3px blur of the page behind it. There is no close button, and a click on the backdrop does nothing. Escape only
+ closes the modal for a visitor who already chose (reopened from the footer); a
+ visitor who has not chosen yet has to pick one of the three actions. The dialog
+ gets its accessible name from `cookies.title` ("Definições de Cookies") via
+diff --git a/src/components/cookies/consent/cookiesIntegrations.ts b/src/components/cookies/consent/cookiesIntegrations.ts
+index e47cd14f..3df5408f 100644
+--- a/src/components/cookies/consent/cookiesIntegrations.ts
++++ b/src/components/cookies/consent/cookiesIntegrations.ts
+@@ -6,6 +6,13 @@ import { googleAnalyticsKey } from "@/utils/env";
+ import { CookiesTag } from "@/components/shared/Cookies/types";
+ import { CookiesConsents, ICookiesIntegration } from "../types";
+ 
++// gtag is loaded outside the app; the consent only talks to it when it is there
++declare global {
++  interface Window {
++    gtag?: (...args: unknown[]) => void;
++  }
++}
++
+ /** Appends a third-party script once (by `id`). For integrations that load their service on consent. */
+ export const loadScript = (id: string, src: string) => {
+   if (document.getElementById(id)) return;
+diff --git a/src/components/cookies/cookies.scss b/src/components/cookies/cookies.scss
+index cfea453e..6c60bdf9 100644
+--- a/src/components/cookies/cookies.scss
++++ b/src/components/cookies/cookies.scss
+@@ -10,7 +10,7 @@ $theme-container-padding: 16px; //Padding of the modal box (mobile)
+ $theme-container-padding-md: 48px; //Padding of the modal box from $md (tablet)
+ $theme-container-padding-xl: 40px; //Padding of the modal box from $xl (desktop)
+ $theme-backdrop-bg: color-mix(in srgb, #{$color-basic-dark} 84%, transparent); //Dark layer behind the modal box
+-$theme-backdrop-blur: 3px; //Blur of the page behind the layer, the same as the CustomForm confirmation dialog
++$theme-backdrop-blur: 3px; //Blur of the page behind the layer
+ $theme-container-max-width: rem(1200); //Maximum width of the modal box
+ $theme-backdrop-gutter: 16px; //Space between the modal box and the screen edges
+ $theme-backdrop-z-index: 9999; //Above the page, the header and the floating buttons
+diff --git a/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.md b/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.md
+index 56009035..9467f9f1 100644
+--- a/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.md
++++ b/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.md
+@@ -13,7 +13,7 @@ A decisão-raiz é o que **não** está aqui: ao contrário do `NavbarA1Mobile`,
+ // Diretamente, quando o consumidor já sabe a largura
+ <NavbarA1Desktop lang="pt" navbarData={navbarData} borderRadius={24} />
+ <NavbarA1Desktop navbarData={navbarData} floating="floating-gap" />
+-<NavbarA1Desktop navbarData={navbarData} layout={{ search: false, reservedArea: false }} />
++<NavbarA1Desktop navbarData={navbarData} layout={{ search: false, landingPage: false }} />
+ ```
+ 
+ As props são as de `../types.ts` (`INavbarA1Props`), partilhadas com o header mobile e com o switch — ver lá a documentação de cada uma. Este usa-as todas. O `activeMenuItem` e o `floating` são as duas que só fazem sentido nesta largura, e vivem lá em cima precisamente para que um consumidor não tenha de saber qual dos dois headers está no ecrã para lhas entregar.
+diff --git a/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.test.tsx b/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.test.tsx
+index aede3747..beb9e2e6 100644
+--- a/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.test.tsx
++++ b/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.test.tsx
+@@ -82,7 +82,7 @@ describe("NavbarA1Desktop", () => {
+ 
+   // `layout` goes down whole rather than being taken apart here, so the two lists cannot drift.
+   it("passes the layout to both bands untouched", () => {
+-    render(<NavbarA1Desktop navbarData={navbarData} layout={{ search: false, reservedArea: false }} />);
++    render(<NavbarA1Desktop navbarData={navbarData} layout={{ search: false, landingPage: false }} />);
+ 
+     expect(screen.getByTestId("action-bar")).toHaveAttribute("data-search", "false");
+     expect(screen.getByTestId("main-bar")).toHaveAttribute("data-search", "false");
+@@ -126,7 +126,7 @@ describe("NavbarA1Desktop", () => {
+ 
+   describe("institutional", () => {
+     it("drops the action bar when the institutional line and every control are off", () => {
+-      render(<NavbarA1Desktop navbarData={navbarData} layout={{ institutional: false, language: false, reservedArea: false, landingPage: false }} />);
++      render(<NavbarA1Desktop navbarData={navbarData} layout={{ institutional: false, language: false, landingPage: false }} />);
+ 
+       expect(screen.queryByTestId("action-bar")).not.toBeInTheDocument();
+       expect(screen.getByTestId("main-bar")).toBeInTheDocument();
+diff --git a/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.tsx b/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.tsx
+index bd1ee683..dbb24e2f 100644
+--- a/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.tsx
++++ b/src/components/navbar/NavbarA1/Desktop/NavbarA1Desktop.tsx
+@@ -49,7 +49,7 @@ import { Modules } from "@/app/enum";
+  * ```tsx
+  * <NavbarA1Desktop lang="pt" navbarData={data} borderRadius={24} />
+  * <NavbarA1Desktop navbarData={data} floating="floating-gap" />
+- * <NavbarA1Desktop navbarData={data} layout={{ search: false, reservedArea: false }} />
++ * <NavbarA1Desktop navbarData={data} layout={{ search: false, landingPage: false }} />
+  * ```
+  */
+ export const NavbarA1Desktop = ({
+@@ -70,8 +70,8 @@ export const NavbarA1Desktop = ({
+   // `*-opacity` = base theme + translucent main bar.
+   const { baseTheme, isOpacity } = resolveNavbarTheme(theme);
+   // Same defaults as `ActionBar`: an omitted key is on.
+-  const { institutional = true, language = true, reservedArea = true, landingPage = false } = layout ?? {};
+-  const hasActionBar = institutional || language || reservedArea || landingPage;
++  const { institutional = true, language = true, landingPage = false } = layout ?? {};
++  const hasActionBar = institutional || language || landingPage;
+   const institutionalLine = institutional ? <InstitutionalPlatform title={t("municipality")} /> : undefined;
+ 
+   return (
+diff --git a/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.md b/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.md
+index 75277903..5c239c8c 100644
+--- a/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.md
++++ b/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.md
+@@ -9,7 +9,7 @@ Header mobile da variante A1: fechado é uma barra de utilidades, aberto é um m
+ <NavbarA1Mobile theme="dark" borderRadius={0} lang="pt" navbarData={navbarData} navbarQuickSearchLinks={quickSearchLinks} />
+ 
+ // Sem barra de pesquisa e sem área reservada — as restantes chaves continuam `true`
+-<NavbarA1Mobile navbarData={navbarData} layout={{ search: false, reservedArea: false }} />
++<NavbarA1Mobile navbarData={navbarData} layout={{ search: false, landingPage: false }} />
+ ```
+ 
+ Props (`INavbarA1MobileProps`, em `./types.ts`):
+@@ -19,7 +19,7 @@ Props (`INavbarA1MobileProps`, em `./types.ts`):
+ - `lang` — locale ativo, reencaminhado ao `LanguageDropdown`. Default `langDefault`.
+ - `navbarData` — `INavbarDataProps[]`, a árvore do CMS. Entregue tal e qual ao `MenuMobile`.
+ - `navbarQuickSearchLinks` — field bags do CMS para os atalhos do popup de pesquisa. Entregue ao `SearchMobile`. Irrelevante enquanto `layout.search` for `false`.
+-- `layout` — `INavbarA1MobileLayout`, que estende `IActionBarLayout`: `search` (deste componente) + `language`, `reservedArea`, `landingPage` (da action bar). **Chave omitida = `true`.** O componente só desestrutura `search`; o resto desce inteiro para a `ActionBar`, para as duas listas não poderem divergir.
++- `layout` — `INavbarA1MobileLayout`, que estende `IActionBarLayout`: `search` (deste componente) + `language`, `landingPage` (da action bar). **Chave omitida = `true`.** O componente só desestrutura `search`; o resto desce inteiro para a `ActionBar`, para as duas listas não poderem divergir.
+ 
+ ## Anatomia
+ 
+@@ -139,7 +139,7 @@ Complementa `~/.claude/rules/coder/a11y.md`.
+ 
+ - `@/components/navbar/shared/bars/utilityBar/UtilityBar` — banda de topo (logo + botão de menu + banda institucional). Importada pelo pai; sempre montada.
+ - `./NavbarA1MobilePanel` → `NavbarA1MobilePanel` — o painel aberto, carregado pelo pai com `next/dynamic({ ssr: false })`. É este módulo que importa os três seguintes:
+-  - `@/components/navbar/shared/bars/actionBar/ActionBar` — banda de fundo (`LanguageDropdown`, `ReservedAreaButton`, `LandingButton`).
++  - `@/components/navbar/shared/bars/actionBar/ActionBar` — banda de fundo (`LanguageDropdown`, `LandingButton`).
+   - `@/components/navbar/shared/search/Mobile/SearchMobile` — pesquisa; ver `SearchPopup/SearchPopup.md`.
+   - `@/components/navbar/shared/menu/Mobile/MobileMenu` → `MenuMobile` — árvore de navegação com drill-down.
+ - `@/utils/focusTrap` → `FocusTrap` (pai), `FOCUSABLE_SELECTOR` (no `NavbarA1MobilePanel`, a mesma string que o trap percorre, para quem move o foco à mão concordar com ele).
+diff --git a/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.test.tsx b/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.test.tsx
+index 3e4d9363..bf221234 100644
+--- a/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.test.tsx
++++ b/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.test.tsx
+@@ -125,10 +125,10 @@ describe("NavbarA1Mobile", () => {
+   });
+ 
+   it("hands the layout to the action bar as it came", async () => {
+-    render(<NavbarA1Mobile navbarData={navbarData} layout={{ search: false, reservedArea: false }} />);
++    render(<NavbarA1Mobile navbarData={navbarData} layout={{ search: false, landingPage: false }} />);
+     await openMenu();
+ 
+-    expect(screen.getByTestId("action-bar")).toHaveAttribute("data-layout", JSON.stringify({ search: false, reservedArea: false }));
++    expect(screen.getByTestId("action-bar")).toHaveAttribute("data-layout", JSON.stringify({ search: false, landingPage: false }));
+   });
+ 
+   // The toggle's `aria-expanded` cannot carry the announcement once the focus has left it, so
+diff --git a/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.tsx b/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.tsx
+index ad9937fd..91ccdc9e 100644
+--- a/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.tsx
++++ b/src/components/navbar/NavbarA1/Mobile/NavbarA1Mobile.tsx
+@@ -54,7 +54,7 @@ const NO_EXTRA_CONTAINERS: HTMLElement[] = [];
+  * @example
+  * ```tsx
+  * <NavbarA1Mobile theme="light" borderRadius={24} lang="pt" navbarData={data} />
+- * <NavbarA1Mobile navbarData={data} layout={{ search: false, reservedArea: false }} />
++ * <NavbarA1Mobile navbarData={data} layout={{ search: false, landingPage: false }} />
+  * ```
+  */
+ export const NavbarA1Mobile = ({
+diff --git a/src/components/navbar/NavbarA1/NavbarA1.tsx b/src/components/navbar/NavbarA1/NavbarA1.tsx
+index 8148071f..206bbd34 100644
+--- a/src/components/navbar/NavbarA1/NavbarA1.tsx
++++ b/src/components/navbar/NavbarA1/NavbarA1.tsx
+@@ -25,7 +25,7 @@ import "./navbarA1.scss";
+  * hidden one.
+  *
+  * The threshold is `useScreenSize`'s own 1200px, which is `$xl` — the same width where the header
+- * gutters reach 60px and where `ReservedAreaButton` and `LanguageDropdown` already change shape.
++ * gutters reach 60px and where `LanguageDropdown` already changes shape.
+  * Tablet counts as mobile: the drill-down menu is the one that fits.
+  *
+  * `useScreenSize` starts with every flag false: the server cannot know the width, so the server render
+diff --git a/src/components/navbar/NavbarA1/navbarA1.md b/src/components/navbar/NavbarA1/navbarA1.md
+index cf59b055..0e5f3efd 100644
+--- a/src/components/navbar/NavbarA1/navbarA1.md
++++ b/src/components/navbar/NavbarA1/navbarA1.md
+@@ -37,7 +37,7 @@ export const navbarConfig: INavbarConfig = {
+   floating: "full",
+   menuPanelTheme: "light",
+   googleTranslate: true,
+-  layout: { search: true, language: true, reservedArea: true, landingPage: true },
++  layout: { search: true, language: true, landingPage: true },
+   logos: { desktop: "...", mobile: "...", mobileMenu: "...", oppositeDesktop: "...", oppositeMobile: "..." },
+ };
+ ```
+@@ -53,7 +53,6 @@ export const navbarConfig: INavbarConfig = {
+ | `borderRadius` | `0` \| `8` \| `16` \| `24` | Opcional. Botões, dropdown de língua, pesquisa. |
+ | `layout.search` | `boolean` | Pesquisa (caixa na main bar no desktop, topo do painel no mobile). |
+ | `layout.language` | `boolean` | Dropdown de língua. |
+-| `layout.reservedArea` | `boolean` | Botão "Área Reservada". |
+ | `layout.landingPage` | `boolean` | Botão da landing page. |
+ | `layout.institutional` | `boolean` | Linha "Plataforma Institucional" (ActionBar no desktop, faixa da UtilityBar no mobile). Desligada e sem controlos, o desktop deixa de desenhar a ActionBar; no mobile a faixa vazia do fundo do painel mantém-se. |
+ 
+@@ -120,7 +119,7 @@ Para as duas bandas separadas, `floating: "floating-gap"`; para as duas encostad
+ ### 6. Site sem pesquisa nem área reservada
+ 
+ ```ts
+-layout: { search: false, language: true, reservedArea: false, landingPage: true },
++layout: { search: false, language: true, landingPage: true },
+ ```
+ 
+ ### 7. Site monolíngue / tradução pelo backoffice
+@@ -128,7 +127,7 @@ layout: { search: false, language: true, reservedArea: false, landingPage: true
+ Sem seletor de língua:
+ 
+ ```ts
+-layout: { search: true, language: false, reservedArea: true, landingPage: true },
++layout: { search: true, language: false, landingPage: true },
+ ```
+ 
+ Com seletor, mas a navegar para as páginas traduzidas no BO em vez do Google Translate:
+@@ -143,7 +142,7 @@ O config é o default do projeto; uma montagem pode ser diferente. `layout` faz
+ 
+ ```tsx
+ <NavbarA1 navbarData={menu} theme="dark" />                      // o resto como no navbarConfig
+-<NavbarA1 navbarData={menu} layout={{ search: false }} />        // language/reservedArea/landingPage ficam os do config
++<NavbarA1 navbarData={menu} layout={{ search: false }} />        // language/landingPage ficam os do config
+ <NavbarA1 navbarData={menu} floating="floating-gap" borderRadius={8} />
+ ```
+ 
+diff --git a/src/components/navbar/shared/bars/actionBar/ActionBar.test.tsx b/src/components/navbar/shared/bars/actionBar/ActionBar.test.tsx
+index 36feec46..0f4ad206 100644
+--- a/src/components/navbar/shared/bars/actionBar/ActionBar.test.tsx
++++ b/src/components/navbar/shared/bars/actionBar/ActionBar.test.tsx
+@@ -1,45 +1,25 @@
+ import React from "react";
+ import { render, screen } from "@testing-library/react";
+-import { beforeEach, describe, expect, it, vi } from "vitest";
++import { describe, expect, it, vi } from "vitest";
+ import { ILanguageDropdownProps } from "../../controls/languageDropdown/types";
+-import { IReservedAreaButtonProps } from "../../controls/reservedAreaButton/types";
+ import { ILandingButtonProps } from "../../controls/landingButton/types";
+ import { ActionBar } from "./ActionBar";
+ 
+ // Stubs that mirror the chrome props back as `data-*`: what this component decides is not what
+-// the three controls render, it is which of them are built and what they are handed.
++// the controls render, it is which of them are built and what they are handed.
+ vi.mock("../../controls/languageDropdown/LanguageDropdown", () => ({
+   LanguageDropdown: ({ lang, borderRadius }: ILanguageDropdownProps) => <div data-testid="language" data-lang={lang} data-border-radius={borderRadius} />,
+ }));
+ 
+-vi.mock("../../controls/reservedAreaButton/ReservedAreaButton", () => ({
+-  ReservedAreaButton: ({ theme, borderRadius }: IReservedAreaButtonProps) => (
+-    <div data-testid="reserved-area" data-theme={theme} data-border-radius={borderRadius} />
+-  ),
+-}));
+-
+ vi.mock("../../controls/landingButton/LandingButton", () => ({
+   LandingButton: ({ theme, borderRadius }: ILandingButtonProps) => <div data-testid="landing" data-theme={theme} data-border-radius={borderRadius} />,
+ }));
+ 
+-const { env } = vi.hoisted(() => ({ env: { hasAreaReservedEnabled: true } }));
+-vi.mock("@/utils/env", async (importOriginal) => ({
+-  ...(await importOriginal<typeof import("@/utils/env")>()),
+-  get hasAreaReservedEnabled() {
+-    return env.hasAreaReservedEnabled;
+-  },
+-}));
+-
+ describe("ActionBar", () => {
+-  beforeEach(() => {
+-    env.hasAreaReservedEnabled = true;
+-  });
+-
+-  it("builds all three controls when it is told nothing", () => {
++  it("builds every control when it is told nothing", () => {
+     render(<ActionBar />);
+ 
+     expect(screen.getByTestId("language")).toBeInTheDocument();
+-    expect(screen.getByTestId("reserved-area")).toBeInTheDocument();
+     expect(screen.getByTestId("landing")).toBeInTheDocument();
+   });
+ 
+@@ -47,24 +27,6 @@ describe("ActionBar", () => {
+     render(<ActionBar layout={{ language: false }} />);
+ 
+     expect(screen.queryByTestId("language")).not.toBeInTheDocument();
+-    expect(screen.getByTestId("reserved-area")).toBeInTheDocument();
+-    expect(screen.getByTestId("landing")).toBeInTheDocument();
+-  });
+-
+-  it("drops the reserved area alone", () => {
+-    render(<ActionBar layout={{ reservedArea: false }} />);
+-
+-    expect(screen.getByTestId("language")).toBeInTheDocument();
+-    expect(screen.queryByTestId("reserved-area")).not.toBeInTheDocument();
+-    expect(screen.getByTestId("landing")).toBeInTheDocument();
+-  });
+-
+-  it("drops the reserved area when the restricted area is off in env, whatever the layout says", () => {
+-    env.hasAreaReservedEnabled = false;
+-    render(<ActionBar layout={{ reservedArea: true }} />);
+-
+-    expect(screen.queryByTestId("reserved-area")).not.toBeInTheDocument();
+-    expect(screen.getByTestId("language")).toBeInTheDocument();
+     expect(screen.getByTestId("landing")).toBeInTheDocument();
+   });
+ 
+@@ -72,14 +34,13 @@ describe("ActionBar", () => {
+     render(<ActionBar layout={{ landingPage: false }} />);
+ 
+     expect(screen.getByTestId("language")).toBeInTheDocument();
+-    expect(screen.getByTestId("reserved-area")).toBeInTheDocument();
+     expect(screen.queryByTestId("landing")).not.toBeInTheDocument();
+   });
+ 
+   // The band is the bottom row of the open header's column. It has to hold its place with
+   // nothing in it, or the panel above it would move every time a flag changed.
+   it("still draws the band when every control is off", () => {
+-    const { container } = render(<ActionBar layout={{ language: false, reservedArea: false, landingPage: false }} />);
++    const { container } = render(<ActionBar layout={{ language: false, landingPage: false }} />);
+ 
+     expect(container.querySelector(".action-bar")).toBeInTheDocument();
+     expect(container.querySelector(".action-bar__actions")).toBeEmptyDOMElement();
+@@ -90,7 +51,6 @@ describe("ActionBar", () => {
+ 
+     expect(screen.getByTestId("language")).toHaveAttribute("data-lang", "en");
+     expect(screen.getByTestId("language")).toHaveAttribute("data-border-radius", "24");
+-    expect(screen.getByTestId("reserved-area")).toHaveAttribute("data-theme", "dark");
+     expect(screen.getByTestId("landing")).toHaveAttribute("data-theme", "dark");
+   });
+ 
+diff --git a/src/components/navbar/shared/bars/actionBar/ActionBar.tsx b/src/components/navbar/shared/bars/actionBar/ActionBar.tsx
+index 24f7a058..3f336355 100644
+--- a/src/components/navbar/shared/bars/actionBar/ActionBar.tsx
++++ b/src/components/navbar/shared/bars/actionBar/ActionBar.tsx
+@@ -1,17 +1,15 @@
+ "use client";
+ import { LandingButton } from "../../controls/landingButton/LandingButton";
+-import { ReservedAreaButton } from "../../controls/reservedAreaButton/ReservedAreaButton";
+ import { LanguageDropdown } from "../../controls/languageDropdown/LanguageDropdown";
+ import { IActionBarProps } from "./types";
+ import { resolveNavbarTheme } from "@/components/navbar/types";
+-import { hasAreaReservedEnabled } from "@/utils/env";
+ 
+ //Scss
+ import "./actionBar.scss";
+ import "../../navbar.scss";
+ 
+ /**
+- * The band of the header's three controls: the language dropdown, reserved area and landing,
++ * The band of the header's controls: the language dropdown and landing,
+  * pushed to the trailing edge of the content column.
+  *
+  * It serves both headers, and each one gives it a different job. In the mobile header it is the
+@@ -22,23 +20,23 @@ import "../../navbar.scss";
+  * sits at one edge, the controls at the other.
+  *
+  * `leading` rather than a separate desktop component, because the ~50 lines of colour below are
+- * the reason this band exists — the three controls were written for a different surface, and
++ * the reason this band exists — the controls were written for a different surface, and
+  * repainting them twice would be two places to keep in step.
+  *
+  * The band has a background, so it paints it at full width and nests `.navbar-container`
+  * inside — the pattern `navbar.scss` describes. The controls therefore line up with the logo
+  * above them while the colour still reaches both edges of the screen.
+  *
+- * `theme` goes straight through to all three controls, because it means the same thing in every
++ * `theme` goes straight through to every control, because it means the same thing in every
+  * place it appears: the colour of the surface underneath. This band *is* that surface.
+  *
+  * Two colour conflicts the stylesheet has to settle, both of them consequences of reusing
+  * controls that were written for a different surface:
+  *
+- * - Both buttons assume the header turns light from `$xl` up and flip their icons (and the
+- *   reserved-area label) to `basic-dark` there. This band is `primary-700` at every width,
+- *   so the dark theme pins them light again.
+- * - Their light theme hovers with a `primary-100` fill — the exact colour of this band in the
++ * - The landing button assumes the header turns light from `$xl` up and flips its icon to
++ *   `basic-dark` there. This band is `primary-700` at every width, so the dark theme pins it
++ *   light again.
++ * - Its light theme hovers with a `primary-100` fill — the exact colour of this band in the
+  *   light theme, which would make the hover invisible. It becomes `basic-light` here.
+  *
+  * `LanguageDropdown` takes the same `theme`, as a prop rather than through the band's
+@@ -46,7 +44,7 @@ import "../../navbar.scss";
+  * wrapper attribute would not reach it. It paints itself from that prop — nothing about the
+  * language control is repainted from `ActionBar.scss`.
+  *
+- * `layout` says which of the three are built. The band itself is not one of the things it can
++ * `layout` says which controls are built. The band itself is not one of the things it can
+  * switch off: it is the bottom row of the open header's column, so a band that vanished when the
+  * last control did would move the panel above it. Empty, it keeps its fill and its height —
+  * `action-bar.scss` reserves the controls' own 44px for exactly that.
+@@ -54,7 +52,7 @@ import "../../navbar.scss";
+  * @param leading - content at the leading edge, opposite the controls. Omitted, the row is the
+  * controls alone.
+  * @param theme - colour theme of the band. Defaults to `"dark"`.
+- * @param borderRadius - design-system radius token, forwarded to all three controls.
++ * @param borderRadius - design-system radius token, forwarded to every control.
+  * @param lang - active locale, forwarded to the language dropdown.
+  * @param layout - which controls to build. An omitted key is `true`.
+  *
+@@ -62,12 +60,12 @@ import "../../navbar.scss";
+  * ```tsx
+  * <ActionBar />
+  * <ActionBar theme="light" borderRadius={24} lang="en" />
+- * <ActionBar layout={{ reservedArea: false }} />
++ * <ActionBar layout={{ landingPage: false }} />
+  * <ActionBar theme="light" leading={<InstitutionalPlatform title={title} />} />
+  * ```
+  */
+ export const ActionBar = ({ theme = "light", panelTheme, borderRadius, lang, layout, leading, googleTranslate }: IActionBarProps) => {
+-  const { language = true, reservedArea = true, landingPage = true } = layout ?? {};
++  const { language = true, landingPage = true } = layout ?? {};
+   // The band keys its paint on the full theme (`actionBar.scss`); the controls only know light/dark.
+   const { baseTheme } = resolveNavbarTheme(theme);
+ 
+@@ -77,8 +75,6 @@ export const ActionBar = ({ theme = "light", panelTheme, borderRadius, lang, lay
+         {leading && <div className="action-bar__leading">{leading}</div>}
+         <div className="action-bar__actions">
+           {language && <LanguageDropdown lang={lang} borderRadius={borderRadius} theme={baseTheme} googleTranslate={googleTranslate}/>}
+-          {/* Restricted area off in env wins over the config: there is no /area-reservada to send it to */}
+-          {reservedArea && hasAreaReservedEnabled && <ReservedAreaButton theme={baseTheme} borderRadius={borderRadius} />}
+           {landingPage && <LandingButton theme={baseTheme} borderRadius={borderRadius} />}
+         </div>
+       </div>
+diff --git a/src/components/navbar/shared/bars/actionBar/types.ts b/src/components/navbar/shared/bars/actionBar/types.ts
+index 89e16af8..38291e85 100644
+--- a/src/components/navbar/shared/bars/actionBar/types.ts
++++ b/src/components/navbar/shared/bars/actionBar/types.ts
+@@ -3,14 +3,12 @@ import { NavbarTheme } from "@/components/navbar/types";
+ import { MenuPanelTheme } from "@/components/navbar/shared/menu/Desktop/types";
+ 
+ /**
+- * Which of the three controls the band is built from. An omitted key is `true`: a caller that
+- * says nothing gets all three, and one that says `{ reservedArea: false }` loses only that.
++ * Which controls the band is built from. An omitted key is `true`: a caller that says nothing
++ * gets them all, and one that says `{ landingPage: false }` loses only that.
+  */
+ export interface IActionBarLayout {
+   /** The language dropdown. Defaults to `true`. */
+   language?: boolean;
+-  /** The reserved-area button. Defaults to `true`. */
+-  reservedArea?: boolean;
+   /** The landing-page button. Defaults to `true`. */
+   landingPage?: boolean;
+   /** The institutional line (desktop action bar, mobile utility band). Read by the headers, not by this band. Defaults to `true`. */
+@@ -19,7 +17,7 @@ export interface IActionBarLayout {
+ 
+ export interface IActionBarProps {
+   /**
+-   * Content placed at the leading edge of the band, opposite the three controls — the
++   * Content placed at the leading edge of the band, opposite the controls — the
+    * institutional line, in the desktop header. Omitted, the row is the controls alone, pushed
+    * right, which is what the mobile header has always drawn.
+    */
+@@ -35,7 +33,7 @@ export interface IActionBarProps {
+    */
+   panelTheme?: MenuPanelTheme;
+   /**
+-   * Design-system radius token: `0 | 8 | 16 | 24 | "round"`. Forwarded to all three controls.
++   * Design-system radius token: `0 | 8 | 16 | 24 | "round"`. Forwarded to every control.
+    * It has to be a token, not an arbitrary length: `LanguageDropdown` turns it into a
+    * `border--radius-{n}` class rather than into a CSS value.
+    */
+@@ -43,7 +41,7 @@ export interface IActionBarProps {
+   /** Active locale, forwarded to the language dropdown. Defaults to `langDefault`. */
+   lang?: string;
+   /**
+-   * Which controls the band carries. The band renders either way, even with all three off:
++   * Which controls the band carries. The band renders either way, even with every control off:
+    * it is the bottom row of a fixed-height column, so letting it collapse would move the
+    * panel above it every time a flag changed.
+    */
+diff --git a/src/components/navbar/shared/controls/landingButton/LandingButton.tsx b/src/components/navbar/shared/controls/landingButton/LandingButton.tsx
+index 436eb03b..3ad24216 100644
+--- a/src/components/navbar/shared/controls/landingButton/LandingButton.tsx
++++ b/src/components/navbar/shared/controls/landingButton/LandingButton.tsx
+@@ -11,8 +11,7 @@ import { useTranslations } from "next-intl";
+ /**
+  * Header shortcut back to the landing page.
+  *
+- * The twin of `ReservedAreaButton`, with one difference: it is **icon-only at every width** and
+- * never gains a visible label. That is why its tooltip runs with `viewport="all"` instead of the
++ * A navbar control that is **icon-only at every width** and never gains a visible label. That is why its tooltip runs with `viewport="all"` instead of the
+  * default `"compact"` — the bubble is the only thing naming this button on desktop too, whereas
+  * the reserved-area button gets visible text from 1200px up and hides its bubble there.
+  *
+diff --git a/src/components/navbar/shared/search/_searchTokens.scss b/src/components/navbar/shared/search/_searchTokens.scss
+index cecc2d22..e847caa6 100644
+--- a/src/components/navbar/shared/search/_searchTokens.scss
++++ b/src/components/navbar/shared/search/_searchTokens.scss
+@@ -27,7 +27,7 @@ $theme-search-popup-gap: rem(16);
+ //   the panel — action-bar-surface (mobile/tablet action bar under the open menu, keyed by `menuPanelTheme`)
+ //   the menu  — menu-pressed-surface / menu-pressed-text (mobile menu row or chevron while tapped)
+ // The theme names the surface the search bar paints, matching the `theme` prop of
+-// the sibling menu buttons (ReservedAreaButton, LandingButton).
++// the sibling menu button (LandingButton).
+ // The same tokens dress the closed trigger and the open field, so swapping one for
+ // the other does not change colour.
+ // The popup takes the bar's surface with it: it is the panel the bar opens, not a light sheet
+diff --git a/src/components/preview/index.ts b/src/components/preview/index.ts
+index 0f701467..bdec8ff4 100644
+--- a/src/components/preview/index.ts
++++ b/src/components/preview/index.ts
+@@ -1,7 +1,3 @@
+-export { PreviewEmpty } from "./PreviewEmpty";
+-export { PreviewEvents } from "./PreviewEvents";
+ export { PreviewModules } from "./PreviewModules";
+-export { PreviewPage } from "./PreviewPage";
+-export { PreviewPlaceholder } from "./PreviewPlaceholder";
+ 
+ export * from "./types";
+diff --git a/src/components/shared/ButtonTooltip/ButtonTooltip.md b/src/components/shared/ButtonTooltip/ButtonTooltip.md
+index bbd50ce4..7bf5cad5 100644
+--- a/src/components/shared/ButtonTooltip/ButtonTooltip.md
++++ b/src/components/shared/ButtonTooltip/ButtonTooltip.md
+@@ -74,7 +74,7 @@ Tudo passa por custom properties, por isso a seta acompanha as cores sem token p
+ Por serem custom properties, um antepassado pode **retemar a bolha sem tocar no componente**:
+ basta redeclarar `--button-tooltip-bg` e `--button-tooltip-color` num selector que ultrapasse
+ `.button-tooltip__bubble--<variant>` (uma só classe, 0-1-0) — duas classes chegam. É assim que
+-o `ReservedAreaButton` e o `LandingButton` fazem o tema light, com o mixin `buttonTooltipColors`
++o `LandingButton` faz o tema light, com o mixin `buttonTooltipColors`
+ de `src/styles/mixins/utilities.scss`. Sem isto a bolha ficaria com o `bg-hover` do map do
+ `Button` — escura por cima de um botão claro. A seta segue sozinha, porque reutiliza
+ `--button-tooltip-bg`. Funciona porque não há portal: o positioner vive dentro do wrapper.
+diff --git a/src/components/shared/ButtonTooltip/buttonTooltip.scss b/src/components/shared/ButtonTooltip/buttonTooltip.scss
+index 65f59009..c1937cd7 100644
+--- a/src/components/shared/ButtonTooltip/buttonTooltip.scss
++++ b/src/components/shared/ButtonTooltip/buttonTooltip.scss
+@@ -16,8 +16,8 @@ $theme-tooltip-arrow-size: 6px; // Half the arrow's box; mirrored by ARROW_SIZE
+ $theme-tooltip-max-width: min(280px, 80vw); // Widest the bubble may get
+ $theme-tooltip-padding: 8px 12px; // Inner spacing of the bubble
+ $theme-tooltip-z-index: 2; // Stacking of the positioner above the trigger's siblings
+-// Same motion as the FloatingButton tooltip (`tooltipFloatingButton.scss`): a fade on a standard
+-// curve, and a slide-and-grow out of the trigger on a spring that overshoots a touch.
++// A fade on a standard curve, and a slide-and-grow out of the trigger on a spring that
++// overshoots a touch.
+ $theme-tooltip-fade-duration: 0.25s;
+ $theme-tooltip-fade-easing: cubic-bezier(0.4, 0, 0.2, 1);
+ $theme-tooltip-pop-duration: 0.3s;
+diff --git a/src/components/shared/ModulesComposer/ModulesComposer.md b/src/components/shared/ModulesComposer/ModulesComposer.md
+index c663d8a2..0e22129e 100644
+--- a/src/components/shared/ModulesComposer/ModulesComposer.md
++++ b/src/components/shared/ModulesComposer/ModulesComposer.md
+@@ -17,7 +17,7 @@ Recebe um módulo do CMS (`moduleCode`, `sortOrder`, `data`) e renderiza o Módu
+ 
+ ## Registar um Módulo BO
+ 
+-Uma linha no mapa da secção do módulo (`homepageModules.tsx`, `genericModules.tsx`, `documentsModules.tsx`, `imagesVideosModules.tsx`, `relatedModules.tsx`, `formsModules.tsx`, `newsModules.tsx`, `cofinancingModules.tsx`, `eventsModules.tsx`, `warningsModules.tsx`, `meetingsModules.tsx`, `tourismModules.tsx`, `executiveModules.tsx`, `servicesModules.tsx`, `poisModules.tsx`). Um mapa novo entra no `moduleRegistry.ts` **e** na lista de mapas do `moduleRegistry.test.tsx`, que falha se um código estiver em dois mapas:
++Uma linha no mapa da secção do módulo. A core não traz mapas: cada mapa novo entra no `moduleRegistry.ts`:
+ 
+ ```ts
+ export const documentsModules: ModuleMap = {
+diff --git a/src/components/shared/ModulesComposer/legacyModules.tsx b/src/components/shared/ModulesComposer/legacyModules.tsx
+index a21ff024..b2c876c5 100644
+--- a/src/components/shared/ModulesComposer/legacyModules.tsx
++++ b/src/components/shared/ModulesComposer/legacyModules.tsx
+@@ -2,15 +2,6 @@ import type { ReactNode } from "react";
+ 
+ import { Modules } from "@/app/enum";
+ import { IModuleData } from "@/app/[locale]/(site)/types";
+-import { TitleDescriptionImage } from "@/components/imagesVideos/i8_TitleDescriptionImage/TitleDescriptionImage";
+-import { EventsTopModuleE6 } from "@/components/events-page/e6_EventsTopModuleE6/EventsTopModuleE6";
+-import { IEventsTopModulePropsE6 } from "@/components/events-page/e6_EventsTopModuleE6/types";
+-import { WarningsCard as WarningsCardW1 } from "@/components/warnings-page/w1_WarningsCard/WarningsCard";
+-import { WarningsCard as WarningsCardW2 } from "@/components/warnings-page/w2_WarningsCard/WarningsCard";
+-import { WarningsHeader as WarningsHeaderW3 } from "@/components/warnings-page/w3_WarningsHeader/WarningsHeader";
+-import { WarningsHeader as WarningsHeaderW4 } from "@/components/warnings-page/w4_WarningsHeader/WarningsHeader";
+-import { PoisPageModule } from "@/components/pois-page/p3_PointsPage/PointsPage";
+-import TrailsModule from "@/components/walks-page/tr1_TrailsModule/TrailsModule";
+ import { PreviewPlaceholder } from "@/components/preview/PreviewPlaceholder";
+ 
+ /** Modules not yet migrated to a Módulo BO; `undefined` means the code is not handled. */
+@@ -19,59 +10,6 @@ export const renderLegacyModule = (module: IModuleData, isPageHeader: boolean, l
+   if (!module.data) return null;
+ 
+   switch (module.moduleCode) {
+-    case Modules.titleDescriptionImage:
+-      return <TitleDescriptionImage data={module.data} isPageHeader={isPageHeader} extraClass="container-old margin-bottom__module" />;
+-    case Modules.eventsTopModuleE6:
+-      return module.data && Object.keys(module.data).length > 0 ? (
+-        <EventsTopModuleE6 {...(module.data as IEventsTopModulePropsE6)} isPageHeader={isPageHeader} />
+-      ) : (
+-        <></>
+-      );
+-    case Modules.warningsCardW1:
+-      return (
+-        <WarningsCardW1 id={module.data.id} title={module.data.title} date={module.data.date} link={module.data.link} lang={lang} isPageHeader={isPageHeader} />
+-      );
+-    case Modules.warningsCardW2:
+-      return (
+-        <WarningsCardW2
+-          id={module.data.id}
+-          title={module.data.title}
+-          startDate={module.data.startDate}
+-          endDate={module.data.endDate}
+-          link={module.data.link}
+-          categories={module.data.categories}
+-          lang={lang}
+-        />
+-      );
+-    case Modules.warningsHeaderDatesW3:
+-      return (
+-        <WarningsHeaderW3
+-          title={module.data.title}
+-          description={module.data.description}
+-          categories={module.data.categories}
+-          startDate={module.data.startDate}
+-          endDate={module.data.endDate}
+-          lang={lang}
+-          isPageHeader={isPageHeader}
+-        />
+-      );
+-    case Modules.warningsHeaderImageW4:
+-      return (
+-        <WarningsHeaderW4
+-          title={module.data.title}
+-          description={module.data.description}
+-          categories={module.data.categories}
+-          startDate={module.data.startDate}
+-          endDate={module.data.endDate}
+-          image={module.data.image}
+-          lang={lang}
+-          isPageHeader={isPageHeader}
+-        />
+-      );
+-    case Modules.pointsPage:
+-      return <PoisPageModule data={module.data} lang={lang} isPageHeader={isPageHeader} extraClass="container-old margin-bottom__module" />;
+-    case Modules.trailsModule:
+-      return <TrailsModule data={module.data} extraClass="container-old" isPageHeader={isPageHeader} />;
+     case Modules.previewPlaceholder:
+       return <PreviewPlaceholder value={module.data.value} />;
+     default:
+diff --git a/src/components/shared/ModulesComposer/moduleRegistry.test.tsx b/src/components/shared/ModulesComposer/moduleRegistry.test.tsx
+index d11275cd..aedf0f9f 100644
+--- a/src/components/shared/ModulesComposer/moduleRegistry.test.tsx
++++ b/src/components/shared/ModulesComposer/moduleRegistry.test.tsx
+@@ -1,73 +1,13 @@
+-import { render } from "@testing-library/react";
+-import { describe, expect, it, vi } from "vitest";
+-import { FieldsTypes, Modules } from "@/app/enum";
+-import { documentsModules } from "@/components/documents/documentsModules";
+-import { formsModules } from "@/components/forms/formsModules";
+-import { genericModules } from "@/components/generics/genericModules";
+-import { homepageModules } from "@/components/homepage/homepageModules";
+-import { imagesVideosModules } from "@/components/imagesVideos/imagesVideosModules";
+-import { newsModules } from "@/components/news-page/newsModules";
+-import { cofinancingModules } from "@/components/cofinancing-page/cofinancingModules";
+-import { eventsModules } from "@/components/events-page/eventsModules";
+-import { relatedModules } from "@/components/related/relatedModules";
+-import { tourismModules } from "@/components/tourism/tourismModules";
+-import { executiveModules } from "@/components/executive/executiveModules";
+-import { warningsModules } from "@/components/warnings-page/warningsModules";
+-import { meetingsModules } from "@/components/meetings-page/meetingsModules";
+-import { servicesModules } from "@/components/services/servicesModules";
+-import { poisModules } from "@/components/pois-page/poisModules";
+-
+-// MapLocation has its own tests; here only the root class matters.
+-vi.mock("@/components/shared/MapLocation/MapLocation", () => ({ MapLocation: () => <div /> }));
++import { describe, expect, it } from "vitest";
+ 
+ import { renderLegacyModule } from "./legacyModules";
+ import { getModuleBO, moduleRegistry } from "./moduleRegistry";
+-import { ServiceDirectoryModule } from "@/components/services/ServiceDirectory/ServiceDirectoryModule";
+ 
+ describe("moduleRegistry", () => {
+-  it("has no code in two section maps", () => {
+-    const sectionMaps = [homepageModules, genericModules, documentsModules, imagesVideosModules, relatedModules, formsModules, newsModules, cofinancingModules, eventsModules, warningsModules, meetingsModules, tourismModules, executiveModules, servicesModules, poisModules];
+-    const sectionCodes = sectionMaps.flatMap((sectionMap) => Object.keys(sectionMap));
+-    expect(Object.keys(moduleRegistry)).toHaveLength(sectionCodes.length);
+-  });
+-
+-  it("registers s2 as the services directory", () => {
+-    expect(getModuleBO(Modules.serviceThemes)).toBe(ServiceDirectoryModule);
+-  });
+-
+   it("ignores prototype keys", () => {
+     expect(getModuleBO("constructor")).toBeUndefined();
+   });
+ 
+-  it("registers the eight new codes", () => {
+-    const newCodes = [
+-      Modules.title,
+-      Modules.description,
+-      Modules.mapPoint,
+-      Modules.downloadListA1,
+-      Modules.imageGallery,
+-      Modules.newsRelated,
+-      Modules.eventsrelatedE5,
+-      Modules.pointsRelated,
+-    ];
+-    newCodes.forEach((code) => expect(getModuleBO(code)).toBeDefined());
+-  });
+-
+-  it("registers the homepage codes", () => {
+-    const homepageCodes = [
+-      Modules.homeHighlightsSlideshow,
+-      Modules.homeSlideshowH17,
+-      Modules.homeHighlightsImagesVideos,
+-      Modules.homeCardsImageOrIcon,
+-      Modules.homeQuickAccessH7,
+-      Modules.homeNewsH18,
+-      Modules.homeEventsH89,
+-    ];
+-
+-    homepageCodes.forEach((code) => expect(getModuleBO(code)).toBe(homepageModules[code]));
+-    expect(Object.keys(homepageModules).sort()).toEqual([...homepageCodes].sort());
+-  });
+-
+   it("is disjoint from the legacy modules", () => {
+     Object.keys(moduleRegistry).forEach((moduleCode) => {
+       expect(renderLegacyModule({ moduleCode, sortOrder: 1, data: [{ value: "x" }] }, false, "pt")).toBeUndefined();
+@@ -77,24 +17,4 @@ describe("moduleRegistry", () => {
+   it("has no async module BO", () => {
+     expect(Object.values(moduleRegistry).every((moduleBO) => moduleBO?.constructor.name !== "AsyncFunction")).toBe(true);
+   });
+-
+-  it("reads the g3 date from data and formats it in the page language", () => {
+-    const LastUpdateBO = getModuleBO(Modules.lastUpdateDate)!;
+-    const { container } = render(<LastUpdateBO data={{ date: "2026-10-29T09:20:54.82" } as never} isPageHeader={false} lang="en" />);
+-
+-    expect(container.firstChild).toHaveAttribute("data-code", Modules.lastUpdateDate);
+-    expect(container.firstChild).toHaveClass("container", "margin-bottom__module");
+-    expect(container.firstChild).toHaveTextContent("29 October 2026");
+-  });
+-
+-  it("passes the legacy spacing to g9", () => {
+-    const MapBO = getModuleBO(Modules.mapPoint)!;
+-    const data = [
+-      { fieldTypeId: FieldsTypes.Text, fieldOrder: 1, value: "Câmara Municipal" },
+-      { fieldTypeId: FieldsTypes.Text, fieldOrder: 2, value: "Praça do Município, 7300-110 Portalegre" },
+-      { fieldTypeId: FieldsTypes.Map, fieldOrder: 3, value: "39.2967, -7.4286" },
+-    ];
+-    const { container } = render(<MapBO data={data as never} isPageHeader={false} lang="pt" />);
+-    expect(container.querySelector(".map-with-info")).toHaveClass("margin-bottom__module");
+-  });
+ });
+diff --git a/src/components/shared/ModulesComposer/moduleRegistry.ts b/src/components/shared/ModulesComposer/moduleRegistry.ts
+index ba66ca77..f51f8816 100644
+--- a/src/components/shared/ModulesComposer/moduleRegistry.ts
++++ b/src/components/shared/ModulesComposer/moduleRegistry.ts
+@@ -1,21 +1,6 @@
+-import { documentsModules } from "@/components/documents/documentsModules";
+-import { formsModules } from "@/components/forms/formsModules";
+-import { genericModules } from "@/components/generics/genericModules";
+-import { imagesVideosModules } from "@/components/imagesVideos/imagesVideosModules";
+-import { relatedModules } from "@/components/related/relatedModules";
+-import { homepageModules } from "@/components/homepage/homepageModules";
+-import { newsModules } from "@/components/news-page/newsModules";
+-import { cofinancingModules } from "@/components/cofinancing-page/cofinancingModules";
+-import { eventsModules } from "@/components/events-page/eventsModules";
+-import { warningsModules } from "@/components/warnings-page/warningsModules";
+-import { meetingsModules } from "@/components/meetings-page/meetingsModules";
+-import { tourismModules } from "@/components/tourism/tourismModules";
+-import { executiveModules } from "@/components/executive/executiveModules";
+-import { servicesModules } from "@/components/services/servicesModules";
+-import { poisModules } from "@/components/pois-page/poisModules";
+-
+ import { ModuleBO, ModuleMap } from "./types";
+ 
+-export const moduleRegistry: ModuleMap = { ...homepageModules, ...genericModules, ...documentsModules, ...imagesVideosModules, ...relatedModules, ...formsModules, ...newsModules, ...cofinancingModules, ...eventsModules, ...warningsModules, ...meetingsModules, ...tourismModules, ...executiveModules, ...servicesModules, ...poisModules };
++// The core ships without section maps: each client spreads its own here
++export const moduleRegistry: ModuleMap = {};
+ 
+ export const getModuleBO = (code: string): ModuleBO | undefined => (Object.hasOwn(moduleRegistry, code) ? moduleRegistry[code as keyof ModuleMap] : undefined);
+diff --git a/src/components/shared/index.tsx b/src/components/shared/index.tsx
+index feeb4454..677179cd 100644
+--- a/src/components/shared/index.tsx
++++ b/src/components/shared/index.tsx
+@@ -1,83 +1,7 @@
+ export { CommonImage } from "./CommonImage/CommonImage";
+-export { PhotoAndVideo } from "./PhotoAndVideo/PhotoAndVideo";
+-export { PhotoAndVideoClient } from "./PhotoAndVideo/PhotoAndVideoClient";
+ export { CommonLink } from "./CommonLink/CommonLink";
+ export { Container } from "./Container/Container";
+-export { Title } from "./Title/Title";
+-export { Description } from "./Description/Description";
+ export { LastUpdate } from "./LastUpdate/LastUpdate";
+-export { SkipLinks } from "./SkipLinks/SkipLinks";
+-export { DateAndTimeItem, DateAndTimeList } from "./Documents/DateAndTime/DateAndTime";
+-export { DocumentDownloadItem, DocumentDownloadList } from "./Documents/DocumentDownload/DocumentDownload";
+-export { Share } from "./Share/Share";
+-export { ShareLeftButton } from "./ShareLeftButton/ShareLeftButton";
+-export { MapPreview } from "./MapPreview/MapPreview";
+-export { Label } from "./Label/Label";
+ export { Button } from "./Button/Button";
+ export { ButtonTooltip } from "./ButtonTooltip/ButtonTooltip";
+-export { FloatingButton } from "./FloatingButton/FloatingButton";
+-export { LoadingCircle } from "./LoadingCircle/LoadingCircle";
+-export { HighlightCard1 } from "./Cards/HighlightCards/HighlightCard1/HighlightCard1";
+-export { HighlightCard2 } from "./Cards/HighlightCards/HighlightCard2/HighlightCard2";
+-export { HighlightCard3 } from "./Cards/HighlightCards/HighlightCard3/HighlightCard3";
+-export { HighlightCard4 } from "./Cards/HighlightCards/HighlightCard4/HighlightCard4";
+-export { CategoryFilters } from "./CategoryFilters/CategoryFilters";
+-export { Card3 } from "./Cards/MainCards/Card3/Card3";
+-export { Card4 } from "./Cards/MainCards/Card4/Card4";
+-export { Card5 } from "./Cards/MainCards/Card5/Card5";
+-export { CardThumbnail } from "./Cards/parts/CardThumbnail/CardThumbnail";
+-export { Card1 } from "./Cards/MainCards/Card1/Card1";
+-export { Card2 } from "./Cards/MainCards/Card2/Card2";
+-export { Card6 } from "./Cards/MainCards/Card6/Card6";
+-export { Card7 } from "./Cards/MainCards/Card7/Card7";
+-export { Card8 } from "./Cards/MainCards/Card8/Card8";
+-export { Card9 } from "./Cards/MainCards/Card9/Card9";
+-export { Card10 } from "./Cards/MainCards/Card10/Card10";
+-export { TourismCard2 } from "./Cards/TourismCards/TourismCard2/TourismCard2";
+-export { TourismCard3 } from "./Cards/TourismCards/TourismCard3/TourismCard3";
+-export { CardIcon } from "./Cards/parts/CardIcon/CardIcon";
+-export { CardCategories } from "./Cards/parts/CardCategories/CardCategories";
+-export { CardTitle } from "./Cards/parts/CardTitle/CardTitle";
+-export { CardWarning } from "./Cards/parts/CardWarning/CardWarning";
+-export { CardDivider } from "./Cards/parts/CardDivider/CardDivider";
+-export { CardMeta } from "./Cards/parts/CardMeta/CardMeta";
+-export { CardDateRange } from "./Cards/parts/CardDateRange/CardDateRange";
+-export { CardInfoList } from "./Cards/parts/CardInfoList/CardInfoList";
+-export { CardDescription } from "./Cards/parts/CardDescription/CardDescription";
+-export { CardBreadcrumbs } from "./Cards/parts/CardBreadcrumbs/CardBreadcrumbs";
+-export { CardCount } from "./Cards/parts/CardCount/CardCount";
+-export { ButtonOld } from "./ButtonOld/ButtonOld";
+ export { MainLink } from "./MainLink/MainLink";
+-export { Breadcrumbs } from "./Breadcrumbs/Breadcrumbs";
+-export { MediaModal } from "./MediaModal";
+-export { GalleryA1 } from "./Gallery/GalleryA1/GalleryA1";
+-export { GalleryA1Client } from "./Gallery/GalleryA1/GalleryA1Client";
+-export { GalleryB1 } from "./Gallery/GalleryB1/GalleryB1";
+-export { GalleryB1Client } from "./Gallery/GalleryB1/GalleryB1Client";
+-export { TourismGallery } from "./Gallery/TourismGallery/TourismGallery";
+-export { TourismGalleriesA1 } from "./Tourism/TourismGalleries/TourismGalleriesA1/TourismGalleriesA1";
+-export { TourismMosaicA1 } from "./Tourism/TourismMosaic/TourismMosaicA1/TourismMosaicA1";
+-export { TourismFastLinksA } from "./Tourism/TourismFastLinks/TourismFastLinksA/TourismFastLinksA";
+-export { TourismBanner } from "./Tourism/TourismBanner/TourismBanner";
+-export { NoProgressBarEffect } from "./NoProgressBarEffect/NoProgressBarEffect";
+-export { HydrationGate } from "./HydrationGate/HydrationGate";
+-export { LinksList } from "./Cards/parts/LinksList/LinksList";
+-export { HeaderA } from "./Header/HeaderA/HeaderA";
+-export { HeaderB } from "./Header/HeaderB/HeaderB";
+-export { HeaderImage } from "./Header/parts/HeaderImage/HeaderImage";
+-export { HeaderDateRange } from "./Header/parts/HeaderDateRange/HeaderDateRange";
+-export { HeaderWarning } from "./Header/parts/HeaderWarning/HeaderWarning";
+-export { HeaderCategories } from "./Header/parts/HeaderCategories/HeaderCategories";
+-export { HeaderDivider } from "./Header/parts/HeaderDivider/HeaderDivider";
+-export { HeaderShare } from "./Header/parts/HeaderShare/HeaderShare";
+-export { HeaderAnchor } from "./Header/parts/HeaderAnchor/HeaderAnchor";
+-export { HeaderDecoration } from "./Header/parts/HeaderDecoration/HeaderDecoration";
+-export { HeaderOds } from "./Header/parts/HeaderOds/HeaderOds";
+-export { HeaderTitle } from "./Header/parts/HeaderTitle/HeaderTitle";
+-export { HeaderText } from "./Header/parts/HeaderText/HeaderText";
+-export { HeaderLocation } from "./Header/parts/HeaderLocation/HeaderLocation";
+-export { HeaderItems } from "./Header/parts/HeaderItems/HeaderItems";
+-export { HeaderAction } from "./Header/parts/HeaderAction/HeaderAction";
+-export { HeaderButtons } from "./Header/parts/HeaderButtons/HeaderButtons";
+-export { HeaderSocial } from "./Header/parts/HeaderSocial/HeaderSocial";
+-export { TitleTextLabel } from "./TitleTextLabel/TitleTextLabel";
+diff --git a/src/data/navbarConfig.ts b/src/data/navbarConfig.ts
+index 4385defa..1ae6d08b 100644
+--- a/src/data/navbarConfig.ts
++++ b/src/data/navbarConfig.ts
+@@ -12,7 +12,7 @@ import type { INavbarConfig } from "@/components/navbar/NavbarA1/types";
+  * googleTranslate: true = Google Translate; false = navigate to the same page in the other language (BO mode).
+  * hoverUnderline:  true = curved SVG underline under the desktop menu entries on hover/active; false = none.
+  * borderRadius:    0 | 8 | 16 | 24, every control of the header. Unset = each control's own default.
+- * layout:          which controls the header carries: search, language, reservedArea, landingPage, institutional.
++ * layout:          which controls the header carries: search, language, landingPage, institutional.
+  * logos:           logo paths per breakpoint (desktop, mobile, mobileMenu). `opposite*` is the white variant shown
+  *                  while the translucent theme is active (`navbar-effect--opposite` over the banner, desktop `transparent`).
+  *                  Read by `NavbarMainLogo`; unlike the keys above, it is not a `NavbarA1` prop.
+@@ -24,7 +24,7 @@ export const navbarConfig: INavbarConfig = {
+   menuPanelTheme: "light",
+   googleTranslate: true,
+   hoverUnderline: true,
+-  layout: { search: true, language: true, reservedArea: true, landingPage: true, institutional: true },
++  layout: { search: true, language: true, landingPage: true, institutional: true },
+   logos: {
+     desktop: "/assets/images/navbar/website-logo-desktop.svg",
+     mobile: "/assets/images/navbar/website-logo-mobile.svg",
+diff --git a/src/proxy.ts b/src/proxy.ts
+index 9bc31561..4f4b5099 100644
+--- a/src/proxy.ts
++++ b/src/proxy.ts
+@@ -8,7 +8,6 @@ import { HttpStatus } from "@/routes/HttpStatus";
+ import { websiteUrl } from "@/utils/env";
+ import { readLangPathname } from "@/utils/location";
+ import { IRedirectEntry } from "@/utils/types";
+-import { guardRestrictedArea } from "@/components/restrictedArea/data/restrictedAreaSession";
+ import { langDefault, langs } from "./data/languageConfig";
+ 
+ interface IGlobalHeaders {
+@@ -27,8 +26,7 @@ const intlMiddleware = createMiddleware(routing);
+ // Derived from config, not from the request — built once at module load.
+ const staticRewrites = ReWrites(langDefault);
+ 
+-// TODO: Remove "modules" after tests
+-const STATIC_ROUTES_NOT_IN_PATHS = ["not-found-page", "preview", "error", "modules"];
++const STATIC_ROUTES_NOT_IN_PATHS = ["not-found-page", "preview", "error"];
+ const STATIC_ROUTE_SEGMENTS = new Set([...Object.keys(Paths(langDefault)), ...STATIC_ROUTES_NOT_IN_PATHS]);
+ 
+ const addCustomHeader = (headers: IGlobalHeaders, res: NextResponse) => {
+@@ -53,13 +51,7 @@ export default async function proxy(request: NextRequest) {
+   const publicUrl = websiteUrl ? new URL(`${pathname}${search}`, websiteUrl).href : request.url;
+   const headers: IGlobalHeaders = { lang: lang, path: pathname, url: publicUrl };
+ 
+-  const restrictedArea = await guardRestrictedArea(request, lang);
+-  if (restrictedArea.response) return addCustomHeader(headers, restrictedArea.response);
+-
+-  const respond = (response: NextResponse) => {
+-    restrictedArea.refreshedCookies.forEach((cookie) => response.cookies.set(cookie));
+-    return addCustomHeader(headers, response);
+-  };
++  const respond = (response: NextResponse) => addCustomHeader(headers, response);
+ 
+   // Static Home
+   const isHome = pathname === "/" || pathname === `/${lang}`;
+diff --git a/src/routes/Endpoint.ts b/src/routes/Endpoint.ts
+index 875f7663..d5d6179d 100644
+--- a/src/routes/Endpoint.ts
++++ b/src/routes/Endpoint.ts
+@@ -20,8 +20,6 @@ export const TourismEndpoint = {
+ export const GeneralEndpoint = {
+   /** Cookies modal (c3): its categories and texts. */
+   Cookies: `${apiUrl}/Cookies`,
+-  /** CMS forms (fm1): `/{id}` returns the form's fields. */
+-  CustomForms: `${apiUrl}/CustomForms`,
+   /** Newsletter subscription: multipart `Email`, `Recaptcha`, `PrivacyPolicy`, `?lang=`. */
+   NewsletterSubscribe: `${apiUrl}/Newsletter/subscribe`,
+   /** Smart search (/pesquisa): POST, the term, type, sort, page and lang go in the body. */
+@@ -59,23 +57,6 @@ export const ListingEndpoint = {
+   KennelCategories: `${apiUrl}/AnimalShelter/Categories`,
+   Navbar: `${apiUrl}/Header`,
+   Footer: `${apiUrl}/Footer`,
+-  SidebarAccess: `${apiUrl}/SidebarAccess`,
+-} as const;
+-
+-/** Restricted area: JSON POSTs; the login answers with the session cookies. */
+-export const RestrictedAreaEndpoint = {
+-  /** `{email, password, recaptcha, otp?}`; 401 means the account needs its two-factor code. */
+-  Login: `${apiUrl}/ReservedArea/Login`,
+-  /** `{email, recaptcha}`: emails a link to /area-reservada/password-reset?token=. */
+-  Recover: `${apiUrl}/ReservedArea/Recover`,
+-  /** `{token, password, passwordConfirm, recaptcha}`: new password, from the recover email. */
+-  RecoverComplete: `${apiUrl}/ReservedArea/Recover/Complete`,
+-  /** Same body: first password, from the registration email (/area-reservada/email-confirm?token=). */
+-  RegisterComplete: `${apiUrl}/ReservedArea/Register/Complete`,
+-  /** No body: the `ra-refresh-token` cookie goes in the Cookie header; answers with new session cookies. */
+-  Refresh: `${apiUrl}/ReservedArea/Refresh`,
+-  /** GET `?lang=` with the session cookies: the pages the visitor can open. 403 = none. */
+-  Listing: `${apiUrl}/ReservedArea`,
+ } as const;
+ 
+ /** Allowed values for query parameters. */
+diff --git a/src/routes/RouteConfig.tsx b/src/routes/RouteConfig.tsx
+index 3561d806..69f8da4c 100644
+--- a/src/routes/RouteConfig.tsx
++++ b/src/routes/RouteConfig.tsx
+@@ -1,17 +1,12 @@
+ import { langDefault, langs } from "@/data/languageConfig";
+ import { IRoute, IRewritesPath, IRoutePathLang } from "./types";
+-import { hasServicesEnabled, langDefaultRedirect } from "@/utils/env";
++import { langDefaultRedirect } from "@/utils/env";
+ 
+ export const newsLang: IRoutePathLang = {
+   pt: "noticias",
+   en: "noticias",
+ };
+ 
+-export const eventsLang: IRoutePathLang = {
+-  pt: "agenda",
+-  en: "agenda",
+-};
+-
+ export const searchLang: IRoutePathLang = {
+   pt: "pesquisa",
+   en: "pesquisa",
+@@ -22,62 +17,21 @@ export const sitemapLang: IRoutePathLang = {
+   en: "mapadosite",
+ };
+ 
+-export const newsletterSubscriptionLang: IRoutePathLang = {
+-  pt: "subscricaonewsletter",
+-  en: "subscricaonewsletter",
+-};
+-
+-export const warningsLang: IRoutePathLang = {
+-  pt: "avisos",
+-  en: "avisos",
+-};
+-
+-export const meetingLang: IRoutePathLang = {
+-  pt: "reunioes",
+-  en: "reunioes",
+-};
+-
+ export const municipalityLang: IRoutePathLang = {
+   pt: "municipio",
+   en: "municipio",
+ };
+ 
+-export const poisLang: IRoutePathLang = {
+-  pt: "pois",
+-  en: "pois",
+-};
+-
+-export const publicationsLang: IRoutePathLang = {
+-  pt: "publicacoes",
+-  en: "publicacoes",
+-};
+-
+ export const visitLang: IRoutePathLang = {
+   pt: "visitar",
+   en: "visitar",
+ };
+ 
+-export const cofinancingLang: IRoutePathLang = {
+-  pt: "projetoscofinanciados",
+-  en: "projetoscofinanciados",
+-};
+-
+-export const trailsLang: IRoutePathLang = {
+-  pt: "percursos",
+-  en: "percursos",
+-};
+-
+ export const servicesLang: IRoutePathLang = {
+   pt: "servicos",
+   en: "servicos",
+ };
+ 
+-// Nested under the services: the Paths key is the folder path, so the rewrite reaches (site)/servicos/pesquisa.
+-export const servicesSearchLang: IRoutePathLang = {
+-  pt: `${servicesLang.pt}/${searchLang.pt}`,
+-  en: `${servicesLang.en}/${searchLang.en}`,
+-};
+-
+ export const investLang: IRoutePathLang = {
+   pt: "investir",
+   en: "investir",
+@@ -93,49 +47,6 @@ export const animalShelterLang: IRoutePathLang = {
+   en: "croa",
+ };
+ 
+-export const mapLang: IRoutePathLang = {
+-  pt: "mapa",
+-  en: "mapa",
+-};
+-
+-// recover, password-reset and email-confirm are also the links the API sends by email: keep them in sync.
+-export const restrictedAreaLang: IRoutePathLang = {
+-  pt: "area-reservada",
+-  en: "area-reservada",
+-};
+-
+-export const restrictedAreaLoginLang: IRoutePathLang = {
+-  pt: "area-reservada/login",
+-  en: "area-reservada/login",
+-};
+-
+-export const restrictedAreaRecoverLang: IRoutePathLang = {
+-  pt: "area-reservada/recover",
+-  en: "area-reservada/recover",
+-};
+-
+-export const restrictedAreaPasswordResetLang: IRoutePathLang = {
+-  pt: "area-reservada/password-reset",
+-  en: "area-reservada/password-reset",
+-};
+-
+-export const restrictedAreaEmailConfirmLang: IRoutePathLang = {
+-  pt: "area-reservada/email-confirm",
+-  en: "area-reservada/email-confirm",
+-};
+-
+-// Route Handler, not a page: clears the session cookies and goes to the login.
+-export const restrictedAreaLogoutLang: IRoutePathLang = {
+-  pt: "area-reservada/logout",
+-  en: "area-reservada/logout",
+-};
+-
+-// Route Handler: renews the session after a page got 401, then goes back to `?redirect=`.
+-export const restrictedAreaRefreshLang: IRoutePathLang = {
+-  pt: "area-reservada/refresh",
+-  en: "area-reservada/refresh",
+-};
+-
+ export const notFoundPath = "404";
+ 
+ export const mainPaths = [...langs, "/"];
+@@ -148,35 +59,10 @@ export const mainPaths = [...langs, "/"];
+ */
+ export const Paths = (lang: string): IRoute => {
+   return {
+-    agenda: { path: `${eventsLang[lang]}`, langs: eventsLang },
+-    noticias: { path: `${newsLang[lang]}`, langs: newsLang },
+-    pois: { path: `${poisLang[lang]}`, langs: poisLang },
+-    publicacoes: { path: `${publicationsLang[lang]}`, langs: publicationsLang },
+-    reunioes: { path: `${meetingLang[lang]}`, langs: meetingLang },
+     municipio: { path: `${municipalityLang[lang]}`, langs: municipalityLang },
+-    avisos: { path: `${warningsLang[lang]}`, langs: warningsLang },
+     mapadosite: { path: `${sitemapLang[lang]}`, langs: sitemapLang },
+-    subscricaonewsletter: { path: `${newsletterSubscriptionLang[lang]}`, langs: newsletterSubscriptionLang },
+-    pesquisa: { path: `${searchLang[lang]}`, langs: searchLang },
+     visitar: { path: `${visitLang[lang]}`, langs: visitLang },
+-    percursos: { path: `${trailsLang[lang]}`, langs: trailsLang },
+-    projetoscofinanciados: { path: `${cofinancingLang[lang]}`, langs: cofinancingLang },
+     investir: { path: `${investLang[lang]}`, langs: investLang },
+-    // Without services they leave the static routes: the proxy checks them as BO pages (pageStatus)
+-    ...(hasServicesEnabled && {
+-      servicos: { path: `${servicesLang[lang]}`, langs: servicesLang },
+-      "servicos/pesquisa": { path: `${servicesSearchLang[lang]}`, langs: servicesSearchLang },
+-    }),
+-    turismo: { path: `${tourismLang[lang]}`, langs: tourismLang },
+-    croa: { path: `${animalShelterLang[lang]}`, langs: animalShelterLang },
+-    mapa: { path: `${mapLang[lang]}`, langs: mapLang },
+-    "area-reservada": { path: `${restrictedAreaLang[lang]}`, langs: restrictedAreaLang },
+-    "area-reservada/login": { path: `${restrictedAreaLoginLang[lang]}`, langs: restrictedAreaLoginLang },
+-    "area-reservada/recover": { path: `${restrictedAreaRecoverLang[lang]}`, langs: restrictedAreaRecoverLang },
+-    "area-reservada/password-reset": { path: `${restrictedAreaPasswordResetLang[lang]}`, langs: restrictedAreaPasswordResetLang },
+-    "area-reservada/email-confirm": { path: `${restrictedAreaEmailConfirmLang[lang]}`, langs: restrictedAreaEmailConfirmLang },
+-    "area-reservada/refresh": { path: `${restrictedAreaRefreshLang[lang]}`, langs: restrictedAreaRefreshLang },
+-    "area-reservada/logout": { path: `${restrictedAreaLogoutLang[lang]}`, langs: restrictedAreaLogoutLang },
+   };
+ };
+ 
+diff --git a/src/styles/mixins/utilities.scss b/src/styles/mixins/utilities.scss
+index 41ece785..a1eaadc4 100644
+--- a/src/styles/mixins/utilities.scss
++++ b/src/styles/mixins/utilities.scss
+@@ -156,27 +156,3 @@
+     --button-tooltip-color: #{$text};
+   }
+ }
+-
+-/// Colours of a `FloatingButton`'s tooltip, set from the button's own styles. Include it inside the
+-/// button's rule: the tooltip is the button's next sibling, so `& + tooltip` reaches it from any
+-/// nesting (states, modifiers on an ancestor). The arrow follows the background on its own.
+-/// @param {color} $bg
+-/// Background of the tooltip, and colour of the arrow.
+-/// @param {color} $text
+-/// Text colour inside the tooltip.
+-@mixin floatingTooltipColors($bg, $text) {
+-  & + .tooltip-floating-button__tooltip-container {
+-    --floating-tooltip-bg: #{$bg};
+-    --floating-tooltip-color: #{$text};
+-  }
+-}
+-
+-/// Turns the form fields inside light: publishes the --form-* and --tooltip-* custom properties of $form-dark-tokens (tokens.scss).
+-/// Used by every dark surface that holds fields: CustomForm `form.theme: "dark"`, the opinion survey card, the RestrictedArea card.
+-@mixin form-dark-fields {
+-  // produces: --form-text: var(--color-basic-light, #fff); …
+-  @each $property, $value in tokens.$form-dark-tokens {
+-    --#{$property}: #{$value};
+-  }
+-}
+-
+diff --git a/src/utils/env.tsx b/src/utils/env.tsx
+index 26d7ae10..8ecfd144 100644
+--- a/src/utils/env.tsx
++++ b/src/utils/env.tsx
+@@ -1,26 +1,15 @@
+ // Website Variables
+-export const websiteDockerEnv = process.env.NEXT_PUBLIC_WEBSITE_DOCKER_URL || "";
+ export const websiteEnv = process.env.NEXT_PUBLIC_ENV || "";
+ export const websiteHostname = process.env.NEXT_PUBLIC_WEBSITE_HOSTNAME || "";
+ export const websiteName = process.env.NEXT_PUBLIC_WEBSITE_NAME || "";
+ export const websiteUrl = process.env.NEXT_PUBLIC_WEBSITE_URL || "";
+ // Api's Variables
+ export const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
+-export const api1Url = process.env.NEXT_PUBLIC_API_URL1 || "";
+-export const apiJsonUrl = process.env.NEXT_PUBLIC_API_JSON || "";
+ // Only multi-site APIs ask for the `websiteId` header; `buildApiHeaders` sends it when this is set. Single-site APIs leave it unset.
+ export const websiteId = process.env.NEXT_PUBLIC_WEBSITE_ID || "";
+-export const apiBaseUrl = process.env.NEXT_PUBLIC_BASE_URL || "";
+ // Toggles website
+-export const hasAreaReservedEnabled = process.env.NEXT_PUBLIC_DEFAULT_AREA_RESERVED_ENABLED === "true";
+ // On unless set to "false": off, the site search is gone (/pesquisa answers 404, the navbar search and the banner searches that lead to it are hidden). The services search and the listing filters are not affected.
+ export const hasSearchEnabled = process.env.NEXT_PUBLIC_DEFAULT_SEARCH_ENABLED !== "false";
+-// On unless set to "false": off, the site has no services home or services search; /servicos and /servicos/pesquisa are then plain BO pages (CommonPage), 404 when the BO has no such page.
+-export const hasServicesEnabled = process.env.NEXT_PUBLIC_DEFAULT_SERVICES_ENABLED !== "false";
+-// On unless set to "false": off, /pois and the CMS pages with the p3 module answer 404, map popups lose the links to them, p4 is hidden and the map is off too.
+-export const hasPoisEnabled = process.env.NEXT_PUBLIC_DEFAULT_POIS_ENABLED !== "false";
+-// Off: /mapa answers 404 and the p6 banner is hidden. Read it through `isMapEnabled` in mapConfig.
+-export const hasPoisMapEnabled = hasPoisEnabled && process.env.NEXT_PUBLIC_DEFAULT_POIS_MAP_ENABLED !== "false";
+ // Langs Variables
+ // `;`-separated in the .env files (`pt;en`); `,` is accepted too.
+ const langsFromEnv = (process.env.NEXT_PUBLIC_LANGUAGES ?? "")
+@@ -32,18 +21,9 @@ export const langDefault = process.env.NEXT_PUBLIC_DEFAULT_LANGUAGE || "pt";
+ export const langDefaultRedirect = process.env.NEXT_PUBLIC_DEFAULT_LANGUAGE_FORCED_REDIRECT === "true";
+ // Google Variables
+ export const UA = process.env.NEXT_PUBLIC_USER_AGENT || "NEXT - BASE - NOT SET";
+-export const googleReCAPTCHAKey = process.env.NEXT_PUBLIC_RECAPTHA_CLIENT_KEY || "";
+ export const googleAnalyticsKey = process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS_ID_G || "";
+ // General Variables
+ export const launchDate = process.env.NEXT_PUBLIC_LAUNCH_DATE || "";
+-export const whatsappPhoneNumber = process.env.NEXT_PUBLIC_WHATSAPPPHONENUMBER || "";
+-export const elasticUrl = process.env.NEXT_PUBLIC_ELASTIC_URL || "";
+-export const poisSubcategoriesJson = process.env.NEXT_PUBLIC_POIS_SUBCATEGORIES_JSON || "";
+ export const previewStrings = { name: "Preview", online: "🟢", offline: "🔴" };
+-export const egoiNewsletter = process.env.NEXT_PUBLIC_EGOI_NEWSLETTER || "";
+-export const egoiNewsletterId = process.env.NEXT_PUBLIC_EGOI_NEWSLETTER_ID || "";
+ export const redirectsCacheMinutes = process.env.NEXT_PUBLIC_REDIRECTS_CACHE_MINUTES || "";
+ export const revalidateCacheSeconds = process.env.REACT_APP_NEXT_REVALIDATE_CACHE_SECONDS || "0";
+-export const geoDefaultLocation = process.env.NEXT_PUBLIC_GEO_DEFAULT_LOCATION || "";
+-// Service
+-export const defaultTheme = process.env.REACT_APP_DEFAULT_THEME || "";
