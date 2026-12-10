@@ -22,7 +22,6 @@ Informação do projeto que não está em mais nenhum ficheiro. Atualizado: <AAA
 - **Gestor de projeto:** <nome>
 - **Designer:** <nome>
 - **Backend:** <nome>
-- **Cliente:** <nome e função>
 
 ## Notas
 

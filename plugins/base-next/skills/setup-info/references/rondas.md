@@ -12,7 +12,6 @@ Cada ronda é uma única chamada a `AskUserQuestion`. Salta as perguntas que já
 | 3 Contactos | Gestor de projeto (`Gestor`) | Contactos → Gestor de projeto | "Ainda não sei (fica por definir)" · "Não há". O nome escreve-se em Other. |
 | | Designer (`Designer`) | Contactos → Designer | as mesmas |
 | | Backend (`Backend`) | Contactos → Backend | as mesmas |
-| | Contacto do cliente (`Cliente`) | Contactos → Cliente | as mesmas |
 
 **Notas:** não têm pergunta. Entram as informações úteis que o utilizador escrever durante as rondas (em Other ou nas notas das respostas) e que não cabem noutro campo nem noutro sítio do projeto.
 
