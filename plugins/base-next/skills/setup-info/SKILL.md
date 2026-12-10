@@ -9,7 +9,7 @@ Resultado: um ficheiro `<slug>.info.md` com toda a informação do cliente recol
 
 Esta skill pergunta; a paragem seguinte só aplica no projeto, sem perguntar. Por isso o info.md tem duas partes:
 
-- **Para aplicar no projeto:** nome, nome curto, origem, User-Agent, línguas, pré-produção, API e links. A paragem seguinte grava-os nos `.env`, no README e no `site.webmanifest`, e apaga esta secção.
+- **Para aplicar no projeto:** nome, nome curto, origem, User-Agent, línguas, pré-produção, API e links. A paragem seguinte grava-os nos `.env`, no README e no `site.webmanifest`, e apaga cada linha que gravou. Os `_por definir_` ficam até terem resposta.
 - **O resto:** tipo do site, API temporária, secções e module codes, contactos e notas. Não existe em mais nenhum sítio do projeto e fica no info.md.
 
 ## Contexto desta skill
@@ -36,7 +36,7 @@ Cada ficheiro lê-se só no passo que o pede. Os caminhos são relativos à past
    - Dentro de um projeto, lê `src/clients/*.info.md`, se existir. Se não existir, pergunta com `AskUserQuestion` se já há um `.info.md` gravado fora do projeto numa sessão anterior ("Não, começar do zero" · "Sim (escreve o caminho em Other)"). Se houver, lê-o.
    - Fora de um projeto, lê o `.info.md` que o utilizador indicar.
    - Nas rondas, pergunta só o que está `_por definir_` ou falha a checklist de `references/valores.md`.
-   - Se o info.md já não tem a secção "Para aplicar no projeto", esses valores já foram aplicados: não os voltes a perguntar.
+   - Um valor de "Para aplicar no projeto" que já não está na secção (ou a secção inteira, se já não existe) já foi aplicado: não o voltes a perguntar nem o ponhas outra vez no ficheiro.
 3. **Lê `references/rondas.md`** e faz as rondas por ordem, cada uma numa única chamada a `AskUserQuestion`. Salta as perguntas que já têm resposta.
 4. **Lê `references/valores.md` e `references/resumo.md`.** Monta o ficheiro e passa a checklist. Apresenta o plano com `ExitPlanMode`, com o caminho do ficheiro, o conteúdo completo e o resultado da checklist. Se o ficheiro veio de fora do projeto, o plano diz que passa para `src/clients/` e que o de fora é apagado.
 5. **Depois de aprovado:**

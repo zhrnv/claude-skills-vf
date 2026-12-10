@@ -9,7 +9,7 @@ Atualizado: <AAAA-MM-DD>
 
 ## Para aplicar no projeto
 
-A paragem seguinte grava estes valores no projeto e apaga esta secção.
+A paragem seguinte grava no projeto cada valor com resposta e apaga essa linha. Os `_por definir_` ficam aqui até terem resposta. Quando não sobrar nenhuma linha, apaga a secção.
 
 - **Nome oficial:** <texto>
 - **Nome curto:** <até 12 caracteres>
@@ -48,3 +48,5 @@ A paragem seguinte grava estes valores no projeto e apaga esta secção.
 ```
 
 Sem notas, a secção "Notas" diz `Nada.`.
+
+Num ficheiro que já existe, "Para aplicar no projeto" tem só as linhas que ainda lá estão. Não voltes a pôr as que a paragem seguinte já apagou: esses valores já estão no projeto.

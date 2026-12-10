@@ -2,7 +2,7 @@
 
 O info.md tem duas partes:
 
-- **Para aplicar no projeto:** os valores que a paragem seguinte grava no projeto, sem perguntar nada. Depois de os gravar, apaga esta secção.
+- **Para aplicar no projeto:** os valores que a paragem seguinte grava no projeto, sem perguntar nada. Apaga cada linha que gravou; os `_por definir_` ficam na secção até terem resposta. Quando não sobrar nenhuma linha, apaga a secção.
 - **O resto** (Projeto, Âmbito, Contactos, Notas): informação que não existe em mais nenhum sítio do projeto. Fica no info.md.
 
 ## Para onde vai cada valor de "Para aplicar"
