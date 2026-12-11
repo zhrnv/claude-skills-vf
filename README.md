@@ -10,6 +10,7 @@ Uma skill é um conjunto de instruções em markdown que o Claude segue numa tar
 | --- | --- | --- | --- |
 | `base-next` | `setup-info` | Paragem 0 do setup de um cliente novo: pergunta a informação do cliente e grava-a num ficheiro `.info.md`. | "paragem 0", "informação do cliente" ou `/base-next:setup-info` |
 | `base-next` | `setup-core` | Paragem 1: clona a base-next numa pasta nova, liga-a à base e deixa só a core: layout, página genérica sem módulos, mapa do site, pré-visualização e APIs. | "paragem 1", "criar o projeto" ou `/base-next:setup-core` |
+| `base-next` | `setup-add` | Paragem 2: traz da base para o projeto as secções e funcionalidades escolhidas, com testes, traduções e rotas. Corre a qualquer altura. | "paragem 2", "adicionar secções" ou `/base-next:setup-add` |
 
 ### `setup-info` em resumo
 
