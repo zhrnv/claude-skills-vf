@@ -120,6 +120,7 @@
     "src/components/navbar/shared/menu/Desktop/core/MenuContext.tsx",
     "src/components/navbar/shared/menu/Desktop/core/MenuCore.tsx",
     "src/components/navbar/shared/menu/Desktop/core/MenuSurface.tsx",
+    "src/components/navbar/shared/menu/Desktop/core/menu.scss",
     "src/components/navbar/shared/menu/Desktop/desktopMenu.scss",
     "src/components/navbar/shared/menu/Desktop/helper.ts",
     "src/components/navbar/shared/menu/Desktop/types.ts",
