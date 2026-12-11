@@ -14,7 +14,7 @@ A paragem seguinte grava no projeto cada valor com resposta e apaga essa linha. 
 - **Nome oficial:** <texto>
 - **Nome curto:** <até 12 caracteres>
 - **Origem:** <base-next | cliente irmão: nome>
-- **User-Agent:** <SIGLA - FRONT>
+- **User-Agent:** <NOME CURTO - TIPO - FRONT>
 - **Modo das línguas:** <Google Translate | Traduções do BO>
 - **Língua por defeito:** <pt>
 - **Lista de línguas:** <pt, en>

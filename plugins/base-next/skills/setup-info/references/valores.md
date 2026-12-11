@@ -45,6 +45,7 @@ Uma linha que falha é um erro: o campo volta a ser perguntado. Um campo `_por d
 
 - [ ] Nome curto tem 12 caracteres ou menos (é o `short_name` do `site.webmanifest`: mais longo, fica cortado debaixo do ícone).
 - [ ] Tipo é `site-completo`, `mini-site` ou `microsite`.
+- [ ] User-Agent é `<NOME CURTO> - <TIPO> - FRONT`, com o nome curto escolhido em maiúsculas.
 - [ ] Língua por defeito é uma só e está na lista. Com Google Translate, a lista tem só essa língua.
 - [ ] Pré-produção, URL da API, repositórios, Figma e backoffice são URLs completas (`http://` ou `https://`), sem espaços e sem `<…>` por preencher (`http://<ip>:<porta>` é um exemplo, não um URL). Exceções: `_por definir_` e, nos repositórios, Figma e backoffice, `não há`.
 - [ ] Secções: todas estão na lista de `references/rondas.md`, ou é `nenhuma`.
