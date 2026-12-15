@@ -6,11 +6,14 @@ import path from "node:path";
 const TRY_SUFFIXES = ["", ".ts", ".tsx", ".js", ".jsx", ".scss", ".css", ".json", "/index.ts", "/index.tsx", "/index.js", "/index.scss", "/_index.scss"];
 const READABLE = /\.(?:tsx?|jsx?|scss|css)$/;
 
-// Project-relative path a spec points to, or null for packages and anything missing
+// Project-relative path a spec points to, or null for packages and anything missing. `has` must be true for files only
 const resolveImport = (from, spec, has) => {
+  spec = spec.replace(/[?#].*$/, "");
+  const isStyle = /\.(?:scss|css)$/.test(from);
   const base = spec.startsWith("@/") ? path.posix.join("src", spec.slice(2))
     : spec.startsWith("./") || spec.startsWith("../") ? path.posix.join(path.posix.dirname(from), spec)
     : spec.startsWith("/") ? path.posix.join("public", spec)
+    : isStyle ? path.posix.join(path.posix.dirname(from), spec) // Sass tries bare specs next to the file first
     : null;
   if (base === null) return null;
   const partial = path.posix.join(path.posix.dirname(base), `_${path.posix.basename(base)}`);
@@ -18,7 +21,8 @@ const resolveImport = (from, spec, has) => {
 };
 
 const importSpecs = (source) => [
-  ...[...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*|@(?:use|forward|import)\s+)(["'])(.+?)\1/g)].map((m) => m[2]),
+  ...[...source.matchAll(/(?:\bfrom\s*|(?<!@)\bimport\s*\(?\s*|\brequire\s*\(\s*|@(?:use|forward)\s+)(["'])(.+?)\1/g)].map((m) => m[2]),
+  ...[...source.matchAll(/@import\s+([^;]+)/g)].flatMap((m) => [...m[1].matchAll(/(["'])(.+?)\1/g)].map((q) => q[2])),
   ...[...source.matchAll(/\burl\(\s*(["']?)([^"')]+)\1\s*\)/g)].map((m) => m[2]),
 ];
 
@@ -50,6 +54,11 @@ if (args.includes("--self-check")) {
   assert.equal(resolveImport("src/s/m.scss", "./tokens", has), "src/s/_tokens.scss");
   assert.equal(resolveImport("src/a.tsx", "/assets/i.svg", has), "public/assets/i.svg");
   assert.equal(resolveImport("src/a.tsx", "react", has), null);
+  assert.equal(resolveImport("src/s/m.scss", "tokens", has), "src/s/_tokens.scss");
+  assert.equal(resolveImport("src/a.tsx", "tokens", has), null);
+  files.add("src/s/f.eot");
+  assert.equal(resolveImport("src/s/m.scss", "./f.eot?#iefix", has), "src/s/f.eot");
+  assert.deepEqual(importSpecs('@import "a", "b";').sort(), ["a", "b"]);
   assert.deepEqual(importSpecs('import a from "./a";\n@use "../b";\nconst c = import(\'./c\');').sort(), ["../b", "./a", "./c"]);
 
   const sources = { "src/a.tsx": 'import b from "./b.json"; import c from "./c";', "src/c.tsx": 'import a from "./a";' };
