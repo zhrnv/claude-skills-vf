@@ -30,7 +30,7 @@
 
 ---
 
-### Tarefa 1: resolução e fecho de imports, com self-check
+### Task 1: resolução e fecho de imports, com self-check
 
 **Ficheiros:**
 - Reescrever: `plugins/base-next/skills/setup-add/scripts/setup-add.mjs` (começa do zero; o atual sai inteiro)
@@ -53,7 +53,7 @@
 - [ ] **1.3 Implementar** as três funções. Pilha e `Set`, sem recursão.
 - [ ] **1.4 Correr** de novo. Esperado: exit 0, sem output.
 
-### Tarefa 2: fluxo do script
+### Task 2: fluxo do script
 
 **Ficheiros:**
 - Modificar: `plugins/base-next/skills/setup-add/scripts/setup-add.mjs`
@@ -86,7 +86,7 @@
 - [ ] **2.6 Sem secções:** `git reset --hard && git clean -fd`, `--sections=` e `npx tsc --noEmit` com 0 erros.
 - [ ] **2.7 Self-check:** `--self-check` continua a dar exit 0.
 
-### Tarefa 3: SKILL.md, spec antiga e versão
+### Task 3: SKILL.md, spec antiga e versão
 
 **Ficheiros:**
 - Reescrever: `plugins/base-next/skills/setup-add/SKILL.md`
