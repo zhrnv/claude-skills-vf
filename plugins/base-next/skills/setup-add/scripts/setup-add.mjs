@@ -129,7 +129,6 @@ try {
 } catch (error) {
   fail(`core.patch does not undo cleanly (a file the core cut was changed?):\n${gitError(error)}`);
 }
-if (!isDryRun) git([...applyArgs, patchFile]);
 
 // Files the patch touches (the ones that still exist in the core)
 const excluded = new Set(EXCLUDES.map((glob) => glob.replace("[[]", "[")));
@@ -140,6 +139,8 @@ const patched = new Set(
 // Every code blob of the base in one cat-file call (sizes are bytes, so parse a Buffer)
 const basePaths = gitText(["ls-tree", "-r", "--name-only", "-z", BASE_TAG]).split("\0").filter(Boolean);
 const baseSet = new Set(basePaths);
+const noFolder = chosen.filter((id) => !basePaths.some((file) => file.startsWith(`${SITE}/${id}/`)));
+if (noFolder.length) fail(`no folder in ${BASE_TAG} for: ${noFolder.join(", ")}`);
 const blobs = new Map();
 const codePaths = basePaths.filter((file) => READABLE.test(file));
 const out = git(["cat-file", "--batch"], codePaths.map((file) => `${BASE_TAG}:${file}\n`).join(""));
@@ -152,27 +153,18 @@ for (let pos = 0, i = 0; pos < out.length; i++) {
 
 const onDisk = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
 const has = (file) => baseSet.has(file) || onDisk(file);
-// Patched files come from disk (patch applied); in a dry run the patch is not there, so the blob stands in
-const read = (file) => (patched.has(file) && !isDryRun ? fs.readFileSync(file, "utf8") : blobs.get(file) ?? fs.readFileSync(file, "utf8"));
+// Everything is computed before the first write, so patched files are read from the base blob (the patch is not applied yet)
+const read = (file) => blobs.get(file) ?? fs.readFileSync(file, "utf8");
 const seeds = [
   ...patched,
   ...basePaths.filter((file) => file.startsWith("src/components/") || chosen.some((id) => file.startsWith(`${SITE}/${id}/`))),
 ];
 const missing = [...importClosure(seeds, read, has)].filter((file) => !onDisk(file));
 
-if (!isDryRun && missing.length) {
-  const list = path.join(os.tmpdir(), `setup-add-${process.pid}.txt`);
-  fs.writeFileSync(list, missing.join("\0"));
-  try {
-    git(["checkout", BASE_TAG, `--pathspec-from-file=${list}`, "--pathspec-file-nul"]);
-  } finally {
-    fs.rmSync(list, { force: true });
-  }
-}
-
 // .env: copy the base line of each key, replacing ours or appending
 const keys = [...new Set(chosen.flatMap((id) => ENV_KEYS[id] ?? []))];
 const envDone = [];
+const envWrites = [];
 for (const file of ENV_FILES.filter(onDisk)) {
   let baseText;
   try {
@@ -184,18 +176,35 @@ for (const file of ENV_FILES.filter(onDisk)) {
   const eol = raw.includes("\r\n") ? "\r\n" : "\n";
   let text = raw;
   for (const key of keys) {
-    const line = baseText.match(new RegExp(`^${key}=.*$`, "m"))?.[0].replace(/\r$/, "");
+    const keyLine = new RegExp(`^${key}=[^\r\n]*`, "m");
+    const line = baseText.match(keyLine)?.[0];
     if (!line) continue;
-    const own = new RegExp(`^${key}=.*$`, "m");
-    text = own.test(text) ? text.replace(own, () => line) : `${text}${text && !text.endsWith("\n") ? eol : ""}${line}${eol}`;
+    text = keyLine.test(text) ? text.replace(keyLine, () => line) : `${text}${text && !text.endsWith("\n") ? eol : ""}${line}${eol}`;
     envDone.push(`${file}:${key}`);
   }
-  if (!isDryRun && text !== raw) fs.writeFileSync(file, text);
+  if (text !== raw) envWrites.push([file, text]);
+}
+
+// Write phase: nothing above touched the project
+if (!isDryRun) {
+  const list = path.join(os.tmpdir(), `setup-add-${process.pid}.txt`);
+  try {
+    git([...applyArgs, patchFile]);
+    if (missing.length) {
+      fs.writeFileSync(list, missing.join("\0"));
+      git(["checkout", BASE_TAG, `--pathspec-from-file=${list}`, "--pathspec-file-nul"]);
+    }
+    for (const [file, text] of envWrites) fs.writeFileSync(file, text);
+  } catch (error) {
+    fail(`failed while writing, the project may be half changed: run \`git restore . && git clean -fd\` to undo\n${gitError(error)}`);
+  } finally {
+    fs.rmSync(list, { force: true });
+  }
 }
 
 const byFolder = {};
 for (const file of missing) byFolder[file.split("/").slice(0, 2).join("/")] = (byFolder[file.split("/").slice(0, 2).join("/")] ?? 0) + 1;
-const top = Object.entries(byFolder).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([folder, n]) => `${folder} ${n}`).join(", ");
+const top = Object.entries(byFolder).sort((a, b) => b[1] - a[1]).map(([folder, n]) => `${folder} ${n}`).join(", ");
 console.log(`setup-add${isDryRun ? " (dry run, nothing written)" : ""}: base ${commit.slice(0, 8)}`);
 console.log(`sections: ${chosen.join(", ") || "(none)"}`);
 console.log(`${missing.length} files restored (${top})`);
