@@ -44,7 +44,7 @@ Cada fase é independente: no fim da fase 2 o projeto tem de compilar (`tsc` e `
 
 Uso: `node setup-add.mjs --sections=<id,id,...> [--dry-run]`. `--sections=` vazio é válido: traz só a `components`.
 
-1. **Pré-condições.** `git rev-parse base-origin` funciona; `git status --porcelain` vazio (desfazer é sempre `git restore . && git clean -fd`); cada id é uma pasta de `base-origin:src/app/[locale]/(site)/` da lista abaixo.
+1. **Pré-condições.** `git rev-parse base-origin` funciona; `git status --porcelain` vazio (desfazer é sempre `git reset --hard && git clean -fd`); cada id é uma pasta de `base-origin:src/app/[locale]/(site)/` da lista abaixo.
 2. **Linhas.** `git apply -R --check` com `../setup-core/scripts/core.patch`, excluindo:
    - `src/app/[locale]/(site)/layout.tsx` (botões flutuantes);
    - `src/app/[locale]/(site)/page.tsx` (home);

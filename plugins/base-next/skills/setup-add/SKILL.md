@@ -34,4 +34,5 @@ Resultado: as secções escolhidas e toda a `src/components` (temporária) volta
 - **Nunca `git push` nem commit.**
 - **O script faz o trabalho todo.** Não reponhas nem edites ficheiros da base à mão, antes ou depois dele.
 - **Só secções da lista.** Ids fora dela (`home`, `mapadosite`, `teste-navbar-effect`) não se pedem nem se trazem.
-- **Árvore limpa.** Para desfazer, `git restore . && git clean -fd`.
+- **Árvore limpa antes de começar; para desfazer: `git reset --hard && git clean -fd`.**
+- **Corre uma só vez, logo a seguir ao `setup-core`.** Se a fase 2 já foi aplicada, o script recusa; para juntar uma secção depois, restaura a pasta à mão com `git checkout base-origin -- "src/app/[locale]/(site)/<id>"`.

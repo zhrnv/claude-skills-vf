@@ -127,6 +127,13 @@ const applyArgs = ["apply", "-R", ...EXCLUDES.map((glob) => `--exclude=${glob}`)
 try {
   git([...applyArgs, "--check", patchFile]);
 } catch (error) {
+  // A forward check passing means the patch is already undone (phase 2 ran before)
+  let applied = false;
+  try {
+    git(["apply", ...EXCLUDES.map((glob) => `--exclude=${glob}`), "--check", patchFile]);
+    applied = true;
+  } catch {}
+  if (applied) fail('phase 2 already applied (core.patch already undone): setup-add runs once, right after setup-core; to add a section later restore its folder by hand with `git checkout base-origin -- "src/app/[locale]/(site)/<id>"`');
   fail(`core.patch does not undo cleanly (a file the core cut was changed?):\n${gitError(error)}`);
 }
 
@@ -196,7 +203,8 @@ if (!isDryRun) {
     }
     for (const [file, text] of envWrites) fs.writeFileSync(file, text);
   } catch (error) {
-    fail(`failed while writing, the project may be half changed: run \`git restore . && git clean -fd\` to undo\n${gitError(error)}`);
+    fs.rmSync(list, { force: true }); // fail() exits, so finally would not run
+    fail(`failed while writing, the project may be half changed: run \`git reset --hard && git clean -fd\` to undo\n${gitError(error)}`);
   } finally {
     fs.rmSync(list, { force: true });
   }
